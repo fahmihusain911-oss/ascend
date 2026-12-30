@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ASCEND: Sistem Latihan</title>
+<meta name="theme-color" content="#050914">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#050914;--panel:#0b1428;--line:#2a7fff;--glow:#38bdf8;--text:#e6f1ff;--dim:#8aa0c4;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(circle at 50% -10%,#12295a,var(--bg) 55%) fixed;color:var(--text);font:15px/1.5 system-ui,sans-serif;padding:16px 16px 90px;max-width:520px;margin:auto}
+h1{font-size:13px;letter-spacing:5px;text-align:center;color:var(--glow);text-shadow:0 0 12px var(--glow);margin-bottom:14px}
+h2{font-size:13px;letter-spacing:3px;text-align:center;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px;text-transform:uppercase}
+.panel{background:linear-gradient(#0e1a35ee,var(--panel));border:1px solid var(--line);box-shadow:0 0 16px #2a7fff44,inset 0 0 22px #2a7fff18;border-radius:4px;padding:16px;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dim{color:var(--dim);font-size:13px}
+.rank{width:58px;height:58px;display:grid;place-items:center;font-size:28px;font-weight:800;border:2px solid var(--glow);transform:rotate(45deg);box-shadow:0 0 14px var(--glow);margin:8px}
+.rank span{transform:rotate(-45deg)}
+.bar{height:8px;background:#16244a;border-radius:9px;overflow:hidden;margin:5px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#2a7fff,#7dd3fc);transition:width .4s}
+button{background:#10224a;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:8px 13px;font:600 14px system-ui;cursor:pointer}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.35;cursor:default}
+button.main{width:100%;background:#1d4ed8;box-shadow:0 0 12px #2a7fff88;padding:12px}
+.quest{padding:10px 0;border-bottom:1px solid #ffffff14}
+.done b{color:var(--ok)}
+.btns{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:#060d1ff5;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+nav button{flex:1;max-width:125px;font-size:12px}
+nav button.on{background:#1d4ed8}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{border:1px solid #2a7fff66;padding:8px 10px;display:flex;justify-content:space-between;align-items:center}
+.stat button{padding:2px 10px;margin-left:8px}
+input,select{width:100%;background:#08101f;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:10px;font-size:15px;margin:4px 0 10px}
+#modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;padding:22px;z-index:9}
+#modal .panel{width:100%;max-width:380px;text-align:center;animation:pop .3s}
+@keyframes pop{from{transform:scaleY(.05);opacity:0}}
+.big{font-size:52px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;text-shadow:0 0 16px var(--glow);margin:8px 0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>◆ ASCEND SYSTEM ◆</h1>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="modal"><div class="panel"><h2 id="mt"></h2><p id="mb" style="margin-bottom:14px"></p><button class="main" id="mok">OK</button><button id="mno" style="width:100%;margin-top:8px">Batal</button></div></div>
+<script>
+const KEY='ascend-v1';
+const QUESTS=[
+ {id:'push',name:'Push-up',base:10,inc:1,max:60,unit:'x',step:5,stat:'str',tip:'Boleh bertumpu di lutut'},
+ {id:'sit',name:'Sit-up',base:10,inc:1,max:60,unit:'x',step:5,stat:'vit',tip:'Jangan tarik leher'},
+ {id:'squat',name:'Squat',base:15,inc:1.5,max:80,unit:'x',step:5,stat:'str',tip:'Lutut searah jari kaki'},
+ {id:'run',name:'Jalan cepat / lari',base:1,inc:.1,max:5,unit:'km',step:.5,stat:'agi',tip:'Atur napas, jangan dipaksa'}];
+const MODE={pemula:.7,normal:1,berat:1.4};
+const DUNGEONS=[
+ {name:'Gua Goblin',lv:1,sec:30,rest:15,xp:60,moves:['Jumping jack','Squat','Plank','High knees']},
+ {name:'Menara Serigala',lv:5,sec:40,rest:15,xp:120,moves:['Mountain climber','Lunge','Push-up','Plank','Jumping jack']},
+ {name:'Istana Naga',lv:10,sec:45,rest:15,xp:220,moves:['Burpee','Squat jump','Push-up','Mountain climber','Plank','High knees']}];
+// Gambar gerakan diupload dari aplikasi, disimpan di IndexedDB perangkat ini
+const MOVES=['Push-up','Sit-up','Squat','Lari','Jumping jack','Plank','High knees','Mountain climber','Lunge','Burpee','Squat jump'];
+const MEDIA={};
+const media=m=>MEDIA[m]?`<img src="${MEDIA[m]}" alt="${m}" style="display:block;width:180px;max-width:100%;margin:6px auto;background:#fff;border-radius:10px">`:'';
+function store(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open('gerakan',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onerror=()=>no(r.error);
+ r.onsuccess=()=>{const db=r.result,t=db.transaction('img',mode),q=fn(t.objectStore('img'));
+  t.oncomplete=()=>{db.close();ok(q&&q.result)};t.onabort=()=>{db.close();no(t.error)}}})}
+function show(m,blob){if(MEDIA[m])URL.revokeObjectURL(MEDIA[m]);if(blob)MEDIA[m]=URL.createObjectURL(blob);else delete MEDIA[m]}
+async function saveImg(i,file){if(!file)return;const m=MOVES[i];
+ try{await store('readwrite',s=>s.put(file,m));show(m,file);render()}catch(e){popup('Gagal menyimpan','Gambar tidak bisa disimpan di browser ini.')}}
+async function delImg(i){const m=MOVES[i];try{await store('readwrite',s=>s.delete(m));show(m);render()}catch(e){popup('Gagal menghapus','Coba lagi.')}}
+async function loadImg(){try{for(const m of MOVES){const b=await store('readonly',s=>s.get(m));if(b)show(m,b)}if(!run)render()}catch(e){}}
+const mediaPanel=()=>`<section class="panel"><h2>Gambar Gerakan</h2><p class="dim">Pilih gambar atau GIF untuk tiap gerakan. Tersimpan di perangkat ini saja.</p>${MOVES.map((m,i)=>`<div class="quest"><b>${MEDIA[m]?'✔ ':''}${m}</b>${media(m)}<input type="file" accept="image/*" onchange="saveImg(${i},this.files[0])">${MEDIA[m]?`<button onclick="delImg(${i})">Hapus</button>`:''}</div>`).join('')}</section>`;
+function preview(i){
+ popup(DUNGEONS[i].name,`<span style="display:block;max-height:60vh;overflow:auto">${DUNGEONS[i].moves.map(m=>`<span style="display:block;margin-bottom:12px"><b>${m}</b>${media(m)}</span>`).join('')}</span>`);
+}
+const STATS={str:'💪 Kekuatan',agi:'⚡ Kelincahan',vit:'❤️ Daya tahan',wil:'🔥 Tekad'};
+const fresh=()=>({name:'',mode:'pemula',level:1,xp:0,points:0,stats:{str:10,agi:10,vit:10,wil:10},streak:0,best:0,last:'',day:'',prog:{},target:{},claimed:false,dungeonDay:{},total:0,history:[]});
+let S=fresh(),tab='misi',run=null;
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const dstr=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return dstr(d)};
+const need=l=>100+(l-1)*40;
+const rank=l=>l>=50?'S':l>=35?'A':l>=25?'B':l>=15?'C':l>=7?'D':'E';
+const title=()=>S.best>=30?'Sang Tak Tergoyahkan':S.best>=14?'Pemburu Disiplin':S.best>=7?'Pejuang Seminggu':S.total>=1?'Pemburu Baru':'Yang Terpilih';
+const isRest=()=>new Date().getDay()===0;
+function makeTargets(){S.target={};QUESTS.forEach(q=>{let v=Math.min(q.max,q.base+q.inc*(S.level-1))*MODE[S.mode];S.target[q.id]=q.unit==='km'?Math.round(v*10)/10:Math.round(v)})}
+function newDay(){
+ const t=dstr();if(S.day===t)return;
+ // Minggu = hari istirahat, streak tidak putus
+ const y=new Date();y.setDate(y.getDate()-1);
+ const okDays=[t,yesterday()];if(y.getDay()===0){y.setDate(y.getDate()-1);okDays.push(dstr(y))}
+ if(S.last&&!okDays.includes(S.last))S.streak=0;
+ S.day=t;S.prog={};S.claimed=false;makeTargets();save();
+}
+function beep(f=880,d=.15){try{const a=beep.a||(beep.a=new AudioContext()),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+function popup(t,body,ok,cancel){
+ $('mt').textContent=t;$('mb').innerHTML=body;$('modal').style.display='grid';
+ $('mno').style.display=cancel?'block':'none';
+ $('mok').onclick=()=>{$('modal').style.display='none';ok&&ok()};
+ $('mno').onclick=()=>$('modal').style.display='none';
+}
+function gain(xp){
+ S.xp+=xp;let up=0;
+ while(S.xp>=need(S.level)){S.xp-=need(S.level);S.level++;S.points+=3;up++}
+ save();
+ if(up){beep(660);setTimeout(()=>beep(990,.3),160)}
+ return up?`<br><br><b style="color:var(--warn)">LEVEL UP! Kamu sekarang Level ${S.level}</b><br>+${up*3} poin status`:'';
+}
+function add(id,dir){
+ if(S.claimed)return;const q=QUESTS.find(x=>x.id===id);
+ let v=(S.prog[id]||0)+dir*q.step;S.prog[id]=Math.round(Math.max(0,Math.min(S.target[id],v))*10)/10;
+ save();beep(520,.05);render();
+}
+function claim(){
+ if(S.claimed||!QUESTS.every(q=>(S.prog[q.id]||0)>=S.target[q.id]))return;
+ S.claimed=true;S.streak++;S.best=Math.max(S.best,S.streak);S.last=S.day;S.total++;
+ QUESTS.forEach(q=>S.stats[q.stat]++);S.stats.wil++;
+ S.history.unshift({d:S.day,t:'Misi harian'});S.history=S.history.slice(0,60);
+ const xp=100+Math.min(S.streak,10)*5,msg=gain(xp);
+ popup('Misi Selesai',`Hadiah: +${xp} EXP, status naik.<br>Streak: ${S.streak} hari 🔥${msg}`);render();
+}
+function statusCard(){return `<section class="panel"><div class="row"><div><div class="dim">${esc(title())}</div><b style="font-size:20px">${esc(S.name)}</b><div>Level ${S.level} · 🔥 ${S.streak} hari</div></div><div class="rank"><span>${rank(S.level)}</span></div></div><div class="bar"><i style="width:${S.xp/need(S.level)*100}%"></i></div><div class="dim">EXP ${S.xp} / ${need(S.level)}</div></section>`}
+const views={
+ misi(){
+  const all=QUESTS.every(q=>(S.prog[q.id]||0)>=S.target[q.id]);
+  return statusCard()+`<section class="panel"><h2>Misi Harian</h2>${isRest()?'<p class="dim">🌙 Hari Minggu = hari istirahat. Misi boleh dilewati, streak aman.</p>':''}
+  ${QUESTS.map(q=>{const p=S.prog[q.id]||0,t=S.target[q.id];return `<div class="quest ${p>=t?'done':''}"><div class="row"><b>${p>=t?'✔ ':''}${q.name}</b><span>[${p}/${t} ${q.unit}]</span></div><div class="bar"><i style="width:${p/t*100}%"></i></div><div class="row"></div><div class="row"><span class="dim">${q.tip}</span><span class="btns"><button onclick="add('${q.id}',-1)" ${S.claimed?'disabled':''}>−</button><button onclick="add('${q.id}',1)" ${S.claimed?'disabled':''}>+${q.step}</button></span></div></div>`}).join('')}
+  <p class="dim" style="margin:10px 0">⚠️ Boleh dicicil. Berhenti kalau nyeri, pusing, atau sesak.</p>
+  <button class="main" onclick="claim()" ${!all||S.claimed?'disabled':''}>${S.claimed?'Hadiah sudah diambil ✔':'Klaim Hadiah'}</button></section>`;
+ },
+ dungeon(){
+  if(run)return `<section class="panel" style="text-align:center"><h2>${run.d.name}</h2><div class="dim">Gerakan ${run.i+1} / ${run.d.moves.length}</div><b style="font-size:22px">${run.rest?'Istirahat. Berikutnya: ':''}${run.d.moves[run.i]}</b>${media(run.d.moves[run.i])}<div class="big" id="clock">${run.left}</div><div class="btns" style="justify-content:center"><button onclick="run.pause=!run.pause;render()">${run.pause?'Lanjut':'Jeda'}</button><button onclick="quit()">Menyerah</button></div></section>`;
+  return `<section class="panel"><h2>Gerbang Dungeon</h2><p class="dim">Latihan sirkuit pakai timer. Pemanasan dulu ya. EXP sekali per dungeon per hari.</p>${DUNGEONS.map((d,i)=>`<div class="quest"><div class="row"><div><b>${S.level<d.lv?'🔒 ':''}${d.name}</b><div class="dim">${d.moves.length} gerakan × ${d.sec} dtk · ${S.dungeonDay[i]===S.day?'sudah ditaklukkan':'+'+d.xp+' EXP'}</div></div><span><button onclick="preview(${i})">Gerakan</button> <button onclick="enter(${i})" ${S.level<d.lv?'disabled':''}>${S.level<d.lv?'Lv '+d.lv:'Masuk'}</button></span></div></div>`).join('')}</section>`;
+ },
+ status(){return statusCard()+`<section class="panel"><h2>Status</h2><div class="stats">${Object.entries(STATS).map(([k,n])=>`<div class="stat"><span class="dim">${n}</span><span><b>${S.stats[k]}</b>${S.points?`<button onclick="up('${k}')">+</button>`:''}</span></div>`).join('')}</div><p class="dim" style="margin-top:10px">Poin tersisa: ${S.points} · Streak terbaik: ${S.best} · Misi tuntas: ${S.total}</p></section><section class="panel"><h2>Riwayat</h2>${S.history.length?S.history.slice(0,10).map(h=>`<div class="row quest"><span>${esc(h.t)}</span><span class="dim">${esc(h.d)}</span></div>`).join(''):'<p class="dim">Belum ada. Selesaikan misi pertamamu!</p>'}</section>`},
+ atur(){return mediaPanel()+`<section class="panel"><h2>Pengaturan</h2><label class="dim">Nama pemburu</label><input id="nm" maxlength="20" value="${esc(S.name)}"><label class="dim">Tingkat kesulitan</label><select id="md">${Object.keys(MODE).map(m=>`<option ${m===S.mode?'selected':''}>${m}</option>`).join('')}</select><button class="main" onclick="config()">Simpan</button></section><section class="panel"><h2>Data</h2><p class="dim">Data tersimpan di browser ini saja. Cadangkan sesekali.</p><div class="btns"><button onclick="backup()">Unduh cadangan</button><button onclick="document.getElementById('file').click()">Pulihkan</button><button onclick="reset()">Reset</button></div><input type="file" id="file" accept=".json" hidden onchange="restore(this)"></section>`}
+};
+function render(){
+ newDay();
+ $('app').innerHTML=views[tab]();
+ $('nav').innerHTML=[['misi','📜 Misi'],['dungeon','⚔️ Dungeon'],['status','📊 Status'],['atur','⚙️ Atur']].map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${n}</button>`).join('');
+}
+function up(k){if(S.points>0){S.points--;S.stats[k]++;save();render()}}
+function enter(i){
+ const d=DUNGEONS[i];
+ run={d,n:i,i:0,rest:true,left:10,pause:false,end:0};beep();render();
+ run.t=setInterval(tick,1000);
+}
+function tick(){
+ if(!run||run.pause)return;
+ if(--run.left>0){if(run.left<=3)beep(600,.08);const c=$('clock');if(c)c.textContent=run.left;return}
+ beep(990,.25);
+ if(run.rest){run.rest=false;run.left=run.d.sec}
+ else if(++run.i<run.d.moves.length){run.rest=true;run.left=run.d.rest}
+ else return clearDungeon();
+ if(tab==='dungeon')render();
+}
+function clearDungeon(){
+ const {d,n}=run;clearInterval(run.t);run=null;newDay();
+ let msg='Sudah dapat EXP hari ini, tapi latihanmu tetap berarti!';
+ if(S.dungeonDay[n]!==S.day){S.dungeonDay[n]=S.day;S.stats.vit++;S.history.unshift({d:S.day,t:d.name});msg=`+${d.xp} EXP, daya tahan +1`+gain(d.xp)}
+ popup('Dungeon Ditaklukkan',msg);render();
+}
+function quit(){clearInterval(run.t);run=null;render()}
+function config(){
+ const n=$('nm').value.trim();if(n)S.name=n;
+ const m=$('md').value;
+ if(m!==S.mode){S.mode=m;if(!S.claimed)makeTargets()}
+ save();popup('Sistem','Pengaturan disimpan.');render();
+}
+// Cadangan = progres + gambar gerakan (gambar disimpan sebagai data URL)
+const toURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+async function backup(){const gambar={};
+ try{for(const m of MOVES){const x=await store('readonly',t=>t.get(m));if(x)gambar[m]=await toURL(x)}}catch(e){popup('Gagal','Gambar tidak bisa dibaca, cadangan dibatalkan.');return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...S,gambar})],{type:'application/json'}));a.download='cadangan-ascend.json';a.click()}
+async function restore(el){const f=el.files[0];if(!f)return;
+ try{const{gambar={},...o}=JSON.parse(await f.text());if(!(o.level>=1&&o.stats&&Array.isArray(o.history)))throw 0;
+  for(const m of MOVES){const u=gambar[m];if(typeof u!=='string'||!u.startsWith('data:image/'))continue;const x=await(await fetch(u)).blob();await store('readwrite',t=>t.put(x,m));show(m,x)}
+  S=Object.assign(fresh(),o);save();render();popup('Sistem','Data dipulihkan.')}
+ catch(e){popup('Gagal','File cadangan tidak valid atau tidak bisa disimpan.')}el.value=''}
+function reset(){popup('Reset?','Semua progres akan dihapus.',()=>{if(run)quit();S=fresh();save();tab='misi';render();welcome()},true)}
+function welcome(){
+ popup('⚠ Notifikasi Sistem',`Kamu terpilih sebagai <b>Pemburu</b>.<br>Siapa namamu?<input id="first" maxlength="20" placeholder="Ketik nama">`,()=>{S.name=$('first').value.trim()||'Pemburu';save();render()});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!run)render()});
+render();if(!S.name)welcome();
+loadImg();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
