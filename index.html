@@ -81,20 +81,101 @@ document.addEventListener('visibilitychange',()=>{if(run&&document.visibilitySta
 function chart(){const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d});
  const n=days.map(d=>S.history.filter(h=>h.d===dstr(d)).length),max=Math.max(1,...n);
  return `<section class="panel"><h2>7 Hari Terakhir</h2><p class="dim">Misi dan dungeon yang tuntas per hari</p><div style="display:flex;gap:6px;align-items:flex-end;text-align:center">${days.map((d,i)=>`<div style="flex:1"><div>${n[i]}</div><div style="height:${4+n[i]/max*90}px;background:#2a7fff;border-radius:4px"></div><div class="dim">${'Min Sen Sel Rab Kam Jum Sab'.split(' ')[d.getDay()]}</div></div>`).join('')}</div></section>`}
-// Gambar gerakan diupload dari aplikasi, disimpan di IndexedDB perangkat ini
-const MOVES=[...new Set(['Push-up','Sit-up','Squat','Lari',...DUNGEONS.flatMap(d=>d.moves),...Object.values(ALT),...WARM,...COOL])];
-const MEDIA={};
-const media=m=>MEDIA[m]?`<img src="${MEDIA[m]}" alt="${m}" style="display:block;width:180px;max-width:100%;margin:6px auto;background:#fff;border-radius:10px">`:'';
-function store(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open('gerakan',1);
- r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onerror=()=>no(r.error);
- r.onsuccess=()=>{const db=r.result,t=db.transaction('img',mode),q=fn(t.objectStore('img'));
-  t.oncomplete=()=>{db.close();ok(q&&q.result)};t.onabort=()=>{db.close();no(t.error)}}})}
-function show(m,blob){if(MEDIA[m])URL.revokeObjectURL(MEDIA[m]);if(blob)MEDIA[m]=URL.createObjectURL(blob);else delete MEDIA[m]}
-async function saveImg(i,file){if(!file)return;const m=MOVES[i];
- try{await store('readwrite',s=>s.put(file,m));show(m,file);render()}catch(e){popup('Gagal menyimpan','Gambar tidak bisa disimpan di browser ini.')}}
-async function delImg(i){const m=MOVES[i];try{await store('readwrite',s=>s.delete(m));show(m);render()}catch(e){popup('Gagal menghapus','Coba lagi.')}}
-async function loadImg(){try{for(const m of MOVES){const b=await store('readonly',s=>s.get(m));if(b)show(m,b)}if(!run)render()}catch(e){}}
-const mediaPanel=()=>`<section class="panel"><h2>Gambar Gerakan</h2><p class="dim">Pilih gambar atau GIF untuk tiap gerakan. Tersimpan di perangkat ini saja.</p>${MOVES.map((m,i)=>`<div class="quest"><b>${MEDIA[m]?'✔ ':''}${m}</b>${media(m)}<input type="file" accept="image/*" onchange="saveImg(${i},this.files[0])">${MEDIA[m]?`<button onclick="delImg(${i})">Hapus</button>`:''}</div>`).join('')}</section>`;
+const media=m=>ALT[m]?`<div style="display:flex;justify-content:center;gap:6px">${[[m,'Pakai alat'],[ALT[m],'Tanpa alat']].map(([k,t])=>`<div style="flex:1;min-width:0;text-align:center">${stik(k)}<span class="dim">${t}</span></div>`).join('')}</div>`:stik(m);
+// Stickman: sudut sendi (0 atas, 90 depan, 180 bawah), panjang tulang tetap
+const RD=Math.PI/180;
+const Q=(t,l,r,o={})=>({x:60,y:0,t,l,r:r||l,ls:4,as:9,lean:0,tw:0,sw:0,heel:0,...o});
+function body(p){
+ const go=(o,a,n,b=0)=>[o[0]+n*Math.sin(a*RD)*Math.cos(b*RD),o[1]-n*Math.cos(a*RD)*Math.cos(b*RD),o[2]+n*Math.sin(b*RD)];
+ const H=[p.x,0,p.sw],S=go(H,p.t,26,p.lean),N=go(S,p.t,11,p.lean),Z=(o,d)=>[o[0],o[1],o[2]+d];
+ const side=(s,[th,sh,ua,fa,ab=p.ls])=>{const h=Z(H,3*s),K=go(h,th,22,s*ab),A=go(K,sh,21,s*ab),F=go(A,sh-90+p.heel,7),
+  c=Z(S,4*s),E=go(c,ua,14,s*p.as+p.tw),W=go(E,fa,14,s*p.as+p.tw);return{s,leg:[h,K,A,F],arm:[S,c,E,W]}};
+ const L=side(-1,p.l),R=side(1,p.r),all=[...L.leg,...R.leg,...L.arm,...R.arm,H,S],dy=91-p.y-Math.max(...all.map(v=>v[1]));
+ const m=v=>[v[0],v[1]+dy,v[2]],f=g=>({s:g.s,leg:g.leg.map(m),arm:g.arm.map(m)});
+ return{H:m(H),S:m(S),N:m(N),L:f(L),R:f(R)};
+}
+// sudut dicampur lewat jalur terpendek
+const ang=(a,b,u)=>a+(((b-a)%360+540)%360-180)*u;
+const mixp=(a,b,u)=>{const o={};for(const k in a)o[k]=k==='t'?ang(a[k],b[k],u):k==='l'||k==='r'?[0,1,2,3,4].map(i=>a[k][i]===undefined&&b[k][i]===undefined?undefined:i<4?ang(a[k][i],b[k][i],u):(a[k][i]??a.ls)+((b[k][i]??b.ls)-(a[k][i]??a.ls))*u):a[k]+(b[k]-a[k])*u;return o};
+const TEGAK=[180,180,180,176],st=Q(0,TEGAK);
+const sq=Q(42,[94,208,90,90],0,{x:50,ls:9}),jmp=Q(0,[180,180,8,4],0,{y:14,as:14});
+const phi=(t,l)=>Q(t,[t+180,t+180,l[0],l[1]],0,{x:46});
+const top=phi(72,[180,180]),bot=phi(84,[260,145]),plank=phi(83,[180,90]);
+const sup=(t,l,r,o)=>Q(t,l,r,{x:56,...o}),rest=[45,145,90,90];
+const lr=(a,b,y=0)=>Q(8,a,b,{y}),F=[145,182,215,135],B=[205,265,145,65];
+const kneeU=[90,180,215,135],kneeD=[180,180,135,50];
+const lunge=[92,180,180,180],back=[192,268,180,180];
+const skat=d=>Q(30,d<0?[150,210,215,150,4]:[195,265,140,90,-25],d<0?[195,265,140,90,-25]:[150,210,215,150,4],{sw:14*d});
+const side=Q(84,[264,264,180,90],[264,264,0,0],{x:48,ls:0,as:0});
+const prone=(t,a,leg)=>Q(t,[leg,leg,a,a],0,{x:50});
+// [durasi detik, pose..., opsi: f=tampak depan, wall, flip]
+const MOVE={
+ 'Push-up':[2.6,[top,bot]],'Diamond push-up':[2.8,[{...top,as:-14},{...bot,as:-4}]],
+ 'Knee push-up':[2.6,[Q(62,[232,330,180,180],0,{x:48}),Q(80,[253,340,260,145],0,{x:48})]],
+ 'Pike push-up':[2.8,[Q(128,[212,212,145,145],0,{x:50}),Q(138,[216,216,75,170],0,{x:50})]],
+ 'Plank':[3,[plank,{...plank,y:1}]],'Side plank kiri':[3,[side,{...side,y:2}]],'Side plank kanan':[3,[side,{...side,y:2}],{flip:1}],
+ 'Sit-up':[2.4,[sup(-90,[45,145,70,-20]),sup(-25,[45,145,125,40])]],
+ 'Squat':[2.8,[st,sq]],'Squat pelan':[4.5,[st,sq]],'Wall sit':[3,[Q(0,[90,180,175,120]),Q(0,[90,180,170,115])],{wall:1}],
+ 'Squat jump':[1.9,[sq,st,jmp,st]],'Calf raise':[1.6,[st,Q(0,TEGAK,0,{heel:65})]],
+ 'Lunge':[4.8,[st,Q(0,lunge,back),st,Q(0,back,lunge)]],'Reverse lunge':[4.8,[st,Q(3,lunge,back,{x:52}),st,Q(3,back,lunge,{x:52})]],
+ 'Lari':[.8,[lr(F,B),lr([178,184,180,95],[160,255,180,95],3),lr(B,F),lr([160,255,180,95],[178,184,180,95],3)]],
+ 'Jumping jack':[1,[st,Q(0,[180,180,180,180],0,{ls:20,as:160})],{f:1}],
+ 'High knees':[.7,[Q(3,kneeU,kneeD),Q(3,kneeD,kneeU)]],
+ 'Jalan di tempat':[1.2,[Q(2,[130,200,205,150],[180,180,155,100]),Q(2,[180,180,155,100],[130,200,205,150])]],
+ 'Mountain climber':[.9,[Q(70,[125,262,180,180],[250,250,180,180],{x:48}),Q(70,[250,250,180,180],[125,262,180,180],{x:48})]],
+ 'Bear crawl':[1.2,[Q(92,[160,268,170,178],[178,278,192,184],{x:46}),Q(92,[178,278,192,184],[160,268,170,178],{x:46})]],
+ 'Burpee':[4,[st,Q(62,[75,215,172,176],0,{x:46}),top,Q(62,[75,215,172,176],0,{x:46}),jmp]],
+ 'Skater jump':[1.6,[skat(-1),Q(20,[180,200,180,120],0,{y:8}),skat(1),Q(20,[180,200,180,120],0,{y:8})],{f:1}],
+ 'Lompat tali tanpa tali':[.6,[Q(0,[180,180,170,110],0,{as:22}),Q(0,[170,192,170,110],0,{as:22,y:7})]],
+ 'Glute bridge':[2.8,[sup(-90,[45,145,95,92]),sup(-118,[75,178,75,85])]],
+ 'Dead bug':[4,[sup(-90,[0,90,0,0]),sup(-90,[82,86,0,0],[0,90,-88,-88]),sup(-90,[0,90,0,0]),sup(-90,[0,90,-88,-88],[82,86,0,0])]],
+ 'Bicycle crunch':[1.8,[sup(-66,[-12,100,30,-75],[68,76,30,-75]),sup(-66,[68,76,30,-75],[-12,100,30,-75])]],
+ 'Leg raise':[3,[sup(-90,[82,82,92,92]),sup(-90,[5,5,92,92])]],
+ 'Russian twist':[1.8,[Q(-32,[62,125,140,80],0,{tw:-55}),Q(-32,[62,125,140,80],0,{tw:55})],{f:1}],
+ 'Superman':[3,[prone(90,90,270),prone(74,68,283)]],
+ 'Reverse snow angel':[4,[prone(80,100,270),prone(80,8,270),prone(80,268,270),prone(80,8,270)]],
+ 'Putar bahu':[2.4,[180,90,0,270].map(a=>Q(0,[180,180,a,a])),{lin:1}],
+ 'Putar pinggul':[3,[Q(14,TEGAK,0,{lean:0}),Q(0,TEGAK,0,{lean:18}),Q(-12,TEGAK,0,{lean:0}),Q(0,TEGAK,0,{lean:-18})],{f:1}],
+ 'Ayun kaki':[1.8,[Q(0,[110,115,160,160],[180,180,200,200]),Q(4,[232,250,200,200],[180,180,160,160])]],
+ 'Regang paha depan':[4,[Q(0,[182,345,200,205],[180,180,95,92]),Q(2,[190,350,205,210],[180,180,90,88])]],
+ 'Regang hamstring':[4,[Q(45,[145,145,140,135],[195,215,140,135]),Q(66,[138,138,135,130],[198,225,135,130])]],
+ 'Regang dada dan bahu':[4,[Q(0,[180,180,215,230]),Q(-6,[180,180,255,268])]],
+ 'Tarik napas dalam':[5,[Q(0,TEGAK,0,{as:10}),Q(0,TEGAK,0,{as:165})],{f:1}]
+};
+// versi beralat: db = dumbbell di tangan, tali = lompat tali
+Object.assign(MOVE,{
+ 'Goblet squat':[2.8,[Q(0,[180,180,165,40],0,{as:2}),Q(42,[94,208,160,40],0,{x:50,ls:9,as:2})],{db:1}],
+ 'Dumbbell row':[2.2,[Q(68,[155,196,180,180],0,{x:52}),Q(68,[155,196,262,178],0,{x:52})],{db:2}],
+ 'Dumbbell shoulder press':[2.4,[Q(0,[180,180,155,8],0,{as:12}),Q(0,[180,180,8,2],0,{as:12})],{db:2}],
+ 'Lompat tali':[.8,[Q(0,[180,180,170,110],0,{as:28}),Q(0,[170,192,170,110],0,{as:28,y:9})],{f:1,tali:1}]
+});
+const SAMA={'Squat tempo pelan':'Squat pelan'};
+function gambar(k,time){
+ const[dur,fr,o={}]=MOVE[k],x=(time/dur%1)*fr.length,i=Math.floor(x)%fr.length,v=x-Math.floor(x),
+ u=o.lin?v:v*v*v*(v*(v*6-15)+10), b=body(mixp(fr[i],fr[(i+1)%fr.length],u));
+ const pr=p=>{const c=o.f?0:1,X=c?p[0]+p[2]*.25:60-p[2]+(p[0]-60)*.15;return[o.flip?120-X:X,p[1]]},n=a=>pr(a).map(z=>z.toFixed(1)).join(' ');
+ // sendi dibulatkan supaya tidak kaku
+ const tali=(p,c,w=3.6)=>{let d='M'+n(p[0]);for(let j=1;j<p.length-1;j++){const a=p[j-1],m=p[j],z=p[j+1],near=q=>m.map((t,h)=>t+(q[h]-t)*.22);d+='L'+n(near(a))+'Q'+n(m)+' '+n(near(z))}
+  return `<path d="${d}L${n(p[p.length-1])}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`};
+ const h=pr(b.N),far='#3f6ea8',near='#8ec5ff';
+ let alat='';
+ if(o.db)(o.db>1?[b.L,b.R]:[b.R]).forEach(g=>{const[x,y]=pr(g.arm[3]),f=v=>v.toFixed(1);
+  alat+=`<path d="M${f(x-5)} ${f(y)}L${f(x+5)} ${f(y)}" stroke="#f59e0b" stroke-width="2"/><circle cx="${f(x-5)}" cy="${f(y)}" r="3" fill="#f59e0b"/><circle cx="${f(x+5)}" cy="${f(y)}" r="3" fill="#f59e0b"/>`});
+ // tali lewat bawah kaki saat melompat
+ if(o.tali)alat+=`<path d="M${n(b.L.arm[3])}Q60 ${(55+68*Math.sin(Math.PI*2*(time/dur)-Math.PI/2)).toFixed(1)} ${n(b.R.arm[3])}" fill="none" stroke="#f59e0b" stroke-width="1.6"/>`;
+ return (o.wall?`<path d="M${b.H[0]-4} 5V93" stroke="#64748b" stroke-width="3"/>`:'')+'<path d="M-10 93H130" stroke="#2a7fff" stroke-width="1.5"/>'
+  +tali(b.L.leg,far)+tali(b.L.arm,far)+tali([b.H,b.S,b.N],near,4)+tali(b.R.leg,o.f?near:near)+tali(b.R.arm,near)
+  +`<circle cx="${h[0].toFixed(1)}" cy="${h[1].toFixed(1)}" r="6.5" fill="${near}"/>`+alat;
+}
+const BOX={};
+function kotak(k){if(BOX[k])return BOX[k];let a=40,b=60,c=80,d=96;
+ for(let i=0;i<60;i++){const g=gambar(k,MOVE[k][0]*i/60).replace(/<path d="M[^"]*(V93|H130)"[^>]*>/g,'');
+  for(const m of g.matchAll(/(?:[MLQ]| )(-?[\d.]+) (-?[\d.]+)|cx="([-\d.]+)" cy="([-\d.]+)"/g)){const x=+(m[1]??m[3]),y=+(m[2]??m[4]);
+   a=Math.min(a,x-7);c=Math.max(c,x+7);b=Math.min(b,y-7);d=Math.max(d,y+7)}}
+ return BOX[k]=[a,b,c-a,d-b].map(v=>v.toFixed(0)).join(' ')}
+const stik=m=>{const k=SAMA[m]||m;return MOVE[k]?`<svg data-a="${k}" viewBox="${kotak(k)}" role="img" aria-label="Animasi ${k}" style="display:block;width:150px;max-width:100%;height:105px;margin:4px auto">${gambar(k,0)}</svg>`:''};
+let jam=0,lalu=0;
+function putar(ms){if(!(run&&run.pause))jam+=Math.min(ms-lalu,100)/1000;lalu=ms;document.querySelectorAll('svg[data-a]').forEach(s=>s.innerHTML=gambar(s.dataset.a,jam));requestAnimationFrame(putar)}
 function preview(i){
  popup(DUNGEONS[i].name,`<span style="display:block;max-height:60vh;overflow:auto">${DUNGEONS[i].moves.map(m=>`<span style="display:block;margin-bottom:12px"><b>${m}</b>${alt(m)}${media(m)}</span>`).join('')}</span>`);
 }
@@ -161,7 +242,7 @@ const views={
   return `<section class="panel"><h2>Gerbang Dungeon</h2><p class="dim">Latihan sirkuit pakai timer. Pemanasan dulu ya. EXP sekali per dungeon per hari.</p>${DUNGEONS.map((d,i)=>[d,i]).sort((x,y)=>x[0].lv-y[0].lv).map(([d,i])=>`<div class="quest"><div class="row"><div><b>${S.level<d.lv?'🔒 ':''}${d.name}</b><div class="dim">${d.moves.length} gerakan × ${d.sec} dtk · ${S.dungeonDay[i]===S.day?'sudah ditaklukkan':'+'+d.xp+' EXP'}</div></div><span><button onclick="preview(${i})">Gerakan</button> <button onclick="enter(${i})" ${S.level<d.lv?'disabled':''}>${S.level<d.lv?'Lv '+d.lv:'Masuk'}</button></span></div></div>`).join('')}</section>`;
  },
  status(){return statusCard()+chart()+`<section class="panel"><h2>Status</h2><div class="stats">${Object.entries(STATS).map(([k,n])=>`<div class="stat"><span class="dim">${n}</span><span><b>${S.stats[k]}</b>${S.points?`<button onclick="up('${k}')">+</button>`:''}</span></div>`).join('')}</div><p class="dim" style="margin-top:10px">Poin tersisa: ${S.points} · Streak terbaik: ${S.best} · Misi tuntas: ${S.total}</p></section><section class="panel"><h2>Riwayat</h2>${S.history.length?S.history.slice(0,10).map(h=>`<div class="row quest"><span>${esc(h.t)}</span><span class="dim">${esc(h.d)}</span></div>`).join(''):'<p class="dim">Belum ada. Selesaikan misi pertamamu!</p>'}</section>`},
- atur(){return mediaPanel()+`<section class="panel"><h2>Pengaturan</h2><label class="dim">Nama pemburu</label><input id="nm" maxlength="20" value="${esc(S.name)}"><label class="dim">Tingkat kesulitan</label><select id="md">${Object.keys(MODE).map(m=>`<option ${m===S.mode?'selected':''}>${m}</option>`).join('')}</select><label class="dim">Suara aba-aba</label><select onchange="S.voice=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.voice===false?'selected':''}>tidak</option></select><button class="main" onclick="config()">Simpan</button></section><section class="panel"><h2>Data</h2><p class="dim">Data tersimpan di browser ini saja. Cadangkan sesekali.</p><div class="btns"><button onclick="backup()">Unduh cadangan</button><button onclick="document.getElementById('file').click()">Pulihkan</button><button onclick="reset()">Reset</button></div><input type="file" id="file" accept=".json" hidden onchange="restore(this)"></section>`}
+ atur(){return `<section class="panel"><h2>Pengaturan</h2><label class="dim">Nama pemburu</label><input id="nm" maxlength="20" value="${esc(S.name)}"><label class="dim">Tingkat kesulitan</label><select id="md">${Object.keys(MODE).map(m=>`<option ${m===S.mode?'selected':''}>${m}</option>`).join('')}</select><label class="dim">Suara aba-aba</label><select onchange="S.voice=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.voice===false?'selected':''}>tidak</option></select><button class="main" onclick="config()">Simpan</button></section><section class="panel"><h2>Data</h2><p class="dim">Data tersimpan di browser ini saja. Cadangkan sesekali.</p><div class="btns"><button onclick="backup()">Unduh cadangan</button><button onclick="document.getElementById('file').click()">Pulihkan</button><button onclick="reset()">Reset</button></div><input type="file" id="file" accept=".json" hidden onchange="restore(this)"></section>`}
 };
 function render(){
  newDay();
@@ -198,23 +279,15 @@ function config(){
  if(m!==S.mode){S.mode=m;if(!S.claimed)makeTargets()}
  save();popup('Sistem','Pengaturan disimpan.');render();
 }
-// Cadangan = progres + gambar gerakan (gambar disimpan sebagai data URL)
-const toURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
-async function backup(){const gambar={};
- try{for(const m of MOVES){const x=await store('readonly',t=>t.get(m));if(x)gambar[m]=await toURL(x)}}catch(e){popup('Gagal','Gambar tidak bisa dibaca, cadangan dibatalkan.');return}
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...S,gambar})],{type:'application/json'}));a.download='cadangan-ascend.json';a.click()}
-async function restore(el){const f=el.files[0];if(!f)return;
- try{const{gambar={},...o}=JSON.parse(await f.text());if(!(o.level>=1&&o.stats&&Array.isArray(o.history)))throw 0;
-  for(const m of MOVES){const u=gambar[m];if(typeof u!=='string'||!u.startsWith('data:image/'))continue;const x=await(await fetch(u)).blob();await store('readwrite',t=>t.put(x,m));show(m,x)}
-  S=Object.assign(fresh(),o);save();render();popup('Sistem','Data dipulihkan.')}
- catch(e){popup('Gagal','File cadangan tidak valid atau tidak bisa disimpan.')}el.value=''}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='cadangan-ascend.json';a.click()}
+function restore(el){const f=el.files[0];if(!f)return;f.text().then(x=>{const{gambar,...o}=JSON.parse(x);if(!(o.level>=1&&o.stats&&Array.isArray(o.history)))throw 0;S=Object.assign(fresh(),o);save();render();popup('Sistem','Data dipulihkan.')}).catch(()=>popup('Gagal','File cadangan tidak valid.'));el.value=''}
 function reset(){popup('Reset?','Semua progres akan dihapus.',()=>{if(run)quit();S=fresh();save();tab='misi';render();welcome()},true)}
 function welcome(){
  popup('⚠ Notifikasi Sistem',`Kamu terpilih sebagai <b>Pemburu</b>.<br>Siapa namamu?<input id="first" maxlength="20" placeholder="Ketik nama">`,()=>{S.name=$('first').value.trim()||'Pemburu';save();render()});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!run)render()});
 render();if(!S.name)welcome();
-loadImg();
+requestAnimationFrame(putar);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
 </body>
