@@ -216,7 +216,7 @@ function muat(nama){
  if(!(nama in berkas)){try{const el=new Audio(nama+'.mp3');berkas[nama]={el,ada:true};el.addEventListener('error',()=>berkas[nama].ada=false)}catch(e){berkas[nama]={ada:false}}}
  return berkas[nama].ada?berkas[nama].el:null;
 }
-['musik','mulai','bersiap','istirahat','selesai',...LAGU_DUNGEON].forEach(muat);
+['musik','mulai','bersiap','istirahat','selesai','efek-misi','efek-pukul','efek-hancur','efek-naik',...LAGU_DUNGEON].forEach(muat);
 const seru=()=>!!document.getElementById('intro')||!!(run&&!run.rest&&!run.pause);
 const volume=()=>S.musik===false?0:(S.vol??70)/100;
 const pilihan=()=>(run&&muat(run.fokus?run.lagu:LAGU_DUNGEON[run.n]))||muat('musik');
@@ -224,6 +224,7 @@ function atur(){
  const m=mesin;if(!m)return;const lagu=pilihan(),v=volume()*(Date.now()<redam?.2:1);
  m.bgm.gain.value=lagu?0:v*.8;
  for(const k of ['musik',...LAGU_DUNGEON]){const el=berkas[k].el;if(el&&el!==lagu&&!el.paused)el.pause()}
+ if(Date.now()<senyap){m.bgm.gain.value=0;if(lagu)lagu.pause();return}
  if(!lagu)return;
  lagu.loop=true;lagu.volume=v*(seru()?1:.6);
  if(!v||document.hidden)lagu.pause();else if(lagu.paused)lagu.play().catch(()=>{});
@@ -245,18 +246,15 @@ document.addEventListener('pointerdown',nyalakan,true);
 document.addEventListener('visibilitychange',()=>{if(!mesin)return;if(document.hidden){mesin.a.suspend();atur()}else nyalakan()});
 // aba-aba: bunyi, lalu rekaman sendiri (jika ada) atau suara bawaan HP
 function say(t){
- if(S.voice===false)return;redam=Date.now()+2800;
- if(mesin){const m=mesin,s=m.a.currentTime+.02,o={keluar:m.komp,asli:1};mesin.a.resume();
-  if(t==='Mulai')[523,659,784,1047].forEach(f=>suara(m,f,s,.9,'triangle',.4,o));
-  else [880,587].forEach((f,i)=>suara(m,f,s+i*.22,.6,'sine',.6,o));
-  atur()}
+ if(t==='Selesai'&&S.voice===false)return;if(S.voice===false)return;redam=Date.now()+2800;
+ bunyi(t==='Mulai'?'mulai':'siap');
  if(S.voice==='bunyi')return;
  setTimeout(()=>{
   const rekaman=muat(t==='Mulai'?'mulai':t==='Selesai'?'selesai':t.startsWith('Bersiap')?'bersiap':'istirahat');
   if(rekaman&&rekaman.readyState){rekaman.currentTime=0;rekaman.play().catch(()=>{});return}
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices().filter(x=>/^id/i.test(x.lang));
    u.voice=v.find(x=>/google|natural/i.test(x.name))||v[0]||null;u.lang='id-ID';u.rate=.9;u.volume=1;speechSynthesis.speak(u)}catch(e){}
- },600);
+ },t==='Selesai'?0:700);
 }
 function sambutan(){if(!mesin)return;const m=mesin,s=m.a.currentTime+.02;
  suara(m,55,s,1.5,'sawtooth',.25,{ke:440,naik:.9,lp:3000});suara(m,140,s+1.5,.9,'sine',1,{ke:30});derau(m,s+1.5,.3,.4,800);}
@@ -284,7 +282,7 @@ function latih(k){
  const k2=(S.fokusTgl||{})[k];
  if(k2===yesterday())popup('Saran Sistem',`Otot ${FOKUS[k][1].toLowerCase()} baru dilatih kemarin. Lebih baik istirahat dulu. Tetap lanjut?`,mulai,true);else mulai();
 }
-function layarFokus(){return `<section class="panel"><h2>Latihan Fokus</h2><p class="dim">Pilih tingkat, lalu bagian tubuh. EXP sekali per bagian per hari.</p><div class="btns" style="margin-bottom:8px">${TINGKAT.map((t,i)=>`<button style="flex:1;${i===tingkat?'background:#1d4ed8':''}" onclick="tingkat=${i};render()">${t[0]}</button>`).join('')}</div>${Object.entries(FOKUS).map(([k,[ikon,nama]])=>`<div class="quest"><div class="row"><div><b>${ikon} ${nama}</b><div class="dim">Level otot ${otot(k)}${(S.fokusTgl||{})[k]===S.day?' · selesai hari ini':''}</div></div><span><button onclick="intip('${k}')">Gerakan</button> <button onclick="latih('${k}')">Latih</button></span></div></div>`).join('')}</section>`}
+function layarFokus(){return `<section class="panel"><h2>Latihan Fokus</h2><p class="dim">Pilih tingkat, lalu bagian tubuh. EXP dan progres otot dihitung sekali per bagian per hari. 3 latihan = naik 1 level.</p><div class="btns" style="margin-bottom:8px">${TINGKAT.map((t,i)=>`<button style="flex:1;${i===tingkat?'background:#1d4ed8':''}" onclick="tingkat=${i};render()">${t[0]}</button>`).join('')}</div>${Object.entries(FOKUS).map(([k,[ikon,nama]])=>`<div class="quest"><div class="row"><div><b>${ikon} ${nama}</b><div class="dim">Level otot ${otot(k)} · ${((S.otot||{})[k]||0)%3}/3 ke Lv ${otot(k)+1}${(S.fokusTgl||{})[k]===S.day?' · ✔ hari ini':''}</div><div class="bar" style="width:140px"><i style="width:${((S.otot||{})[k]||0)%3/3*100}%"></i></div></div><span><button onclick="intip('${k}')">Gerakan</button> <button onclick="latih('${k}')">Latih</button></span></div></div>`).join('')}</section>`}
 
 // ===== Antrean efek layar penuh =====
 let antre=[],sibuk=false;
@@ -296,16 +294,10 @@ function tampilEfek(){
  let selesai=false;const tutup=()=>{if(selesai)return;selesai=true;el.remove();tampilEfek()};
  setTimeout(()=>el.onclick=tutup,600);setTimeout(tutup,f.lama);
 }
-function bunyiEfek(jenis){
- if(S.voice===false||!mesin)return;const m=mesin,s=m.a.currentTime+.02,o={keluar:m.komp,asli:1};redam=Date.now()+2200;
- if(jenis==='pukul')[0,.25,.5].forEach(t=>{suara(m,220,s+t,.25,'square',.5,{...o,ke:40});suara(m,1800,s+t,.12,'sawtooth',.2,{...o,ke:200})});
- else if(jenis==='hancur'){suara(m,120,s,1.4,'sawtooth',.7,{...o,ke:25});[523,659,784,1047,1319].forEach((f,i)=>suara(m,f,s+.8+i*.14,.9,'triangle',.4,o))}
- else [392,523,659,784,1047].forEach((f,i)=>{suara(m,f,s+i*.12,i===4?1.5:.4,'square',.18,o);suara(m,f/2,s+i*.12,i===4?1.5:.4,'triangle',.3,o)});
-}
 const percik=(n,warna)=>[...Array(n)].map(()=>{const a=Math.random()*6.28,r=90+Math.random()*220;return `<i class="percik" style="--x:${(Math.cos(a)*r).toFixed(0)}px;--y:${(Math.sin(a)*r).toFixed(0)}px;background:${warna};animation-delay:${(Math.random()*.25).toFixed(2)}s"></i>`}).join('');
 function efekNaikLevel(level,rankLama){
  const r=rank(level);
- efek(3,`<div class="sinar"></div>${percik(50,'#fde68a')}<div class="fxteks"><small>⚠ NOTIFIKASI SISTEM</small><b class="emas">LEVEL UP!</b><div class="angka">${level}</div><small>${r!==rankLama?`NAIK RANK: ${rankLama} → ${r}`:`Rank ${r}`} · +poin status</small></div>`,4000,()=>{bunyiEfek('naik');try{navigator.vibrate&&navigator.vibrate([100,60,100,60,300])}catch(e){}});
+ efek(3,`<div class="sinar"></div>${percik(50,'#fde68a')}<div class="fxteks"><small>⚠ NOTIFIKASI SISTEM</small><b class="emas">LEVEL UP!</b><div class="angka">${level}</div><small>${r!==rankLama?`NAIK RANK: ${rankLama} → ${r}`:`Rank ${r}`} · +poin status</small></div>`,4000,()=>{bunyi('naik');try{navigator.vibrate&&navigator.vibrate([100,60,100,60,300])}catch(e){}});
 }
 
 // ===== Boss Mingguan =====
@@ -323,12 +315,60 @@ function kartuBoss(){
 function serang(dmg){
  const b=boss();if(b.hp<=0)return '';
  const[nama,warna]=BOSS[b.urut%BOSS.length],lama=b.hp;b.hp=Math.max(0,b.hp-dmg);save();
- efek(1,`<div class="fxteks"><small>KAMU MENYERANG!</small><b style="color:${warna}">${nama}</b><div class="arena">${gambarBoss(warna)}<span class="tebas"></span><span class="tebas dua"></span><span class="tebas tiga"></span><span class="dmg">-${lama-b.hp}</span></div><div class="bar" style="height:14px"><i class="hpfx" style="width:${lama/b.max*100}%;background:${warna}"></i></div><small>HP ${b.hp} / ${b.max}</small></div>`,3000,el=>{bunyiEfek('pukul');try{navigator.vibrate&&navigator.vibrate([80,150,80,150,80])}catch(e){}setTimeout(()=>{const h=el.querySelector('.hpfx');h.style.width=b.hp/b.max*100+'%'},900)});
+ efek(1,`<div class="fxteks"><small>KAMU MENYERANG!</small><b style="color:${warna}">${nama}</b><div class="arena">${gambarBoss(warna)}<span class="tebas"></span><span class="tebas dua"></span><span class="tebas tiga"></span><span class="dmg">-${lama-b.hp}</span></div><div class="bar" style="height:14px"><i class="hpfx" style="width:${lama/b.max*100}%;background:${warna}"></i></div><small>HP ${b.hp} / ${b.max}</small></div>`,3000,el=>{bunyi('pukul');try{navigator.vibrate&&navigator.vibrate([80,150,80,150,80])}catch(e){}setTimeout(()=>{const h=el.querySelector('.hpfx');h.style.width=b.hp/b.max*100+'%'},900)});
  if(b.hp>0)return `<br>Boss kena ${lama-b.hp} damage!`;
- efek(2,`${percik(70,warna)}<div class="fxteks"><div class="arena hancur">${gambarBoss(warna)}</div><b class="emas">BOSS DIKALAHKAN!</b><small>${nama} telah tumbang<br>+250 EXP · +5 poin status</small></div>`,4200,()=>bunyiEfek('hancur'));
+ efek(2,`${percik(70,warna)}<div class="fxteks"><div class="arena hancur">${gambarBoss(warna)}</div><b class="emas">BOSS DIKALAHKAN!</b><small>${nama} telah tumbang<br>+250 EXP · +5 poin status</small></div>`,4200,()=>bunyi('hancur'));
  S.points+=5;S.history.unshift({d:S.day,t:'Boss: '+nama});
  return '<br>Boss mingguan tumbang!'+gain(250);
 }
+// ===== Efek suara: dirender jadi WAV lalu diputar lewat <audio> (jalur media, sama seperti lagu) =====
+const EFEK={},sfx=new Audio();let senyap=0,terbuka=false;
+// Bahan efek sinematik: brass, timpani, simbal, tebasan, lonceng, gema
+function studio(a){
+ const out=a.createDynamicsCompressor(),kering=a.createGain(),gema=a.createConvolver(),basah=a.createGain();
+ const ir=a.createBuffer(2,a.sampleRate*1.8,a.sampleRate);
+ for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}
+ gema.buffer=ir;basah.gain.value=.45;kering.connect(out);kering.connect(gema);gema.connect(basah);basah.connect(out);out.connect(a.destination);
+ const derau2=a.createBuffer(1,a.sampleRate*2,a.sampleRate),n=derau2.getChannelData(0);for(let i=0;i<n.length;i++)n[i]=Math.random()*2-1;
+ const amplop=(t,naik,lama,g)=>{const e=a.createGain();e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g,t+naik);e.gain.exponentialRampToValueAtTime(.0001,t+lama);e.connect(kering);return e};
+ const nada=(tipe,f,t,lama,tujuan,ke)=>{const o=a.createOscillator();o.type=tipe;o.frequency.setValueAtTime(f,t);if(ke)o.frequency.exponentialRampToValueAtTime(ke,t+lama);o.connect(tujuan);o.start(t);o.stop(t+lama)};
+ const desis=(t,lama,naik,g,jenis,f1,f2,q=1)=>{const s=a.createBufferSource(),f=a.createBiquadFilter();s.buffer=derau2;f.type=jenis;f.Q.value=q;f.frequency.setValueAtTime(f1,t);f.frequency.exponentialRampToValueAtTime(f2,t+lama);s.connect(f);f.connect(amplop(t,naik,lama,g));s.start(t);s.stop(t+lama)};
+ return {
+  brass(akor,t,lama,g=.09){akor.forEach(n=>{const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(500,t);lp.frequency.exponentialRampToValueAtTime(3800,t+.12);lp.frequency.exponentialRampToValueAtTime(1400,t+lama);lp.connect(amplop(t,.06,lama,g));[-9,0,9].forEach(c=>nada('sawtooth',hz(n)*Math.pow(2,c/1200),t,lama,lp))})},
+  boom(t,g=1){nada('sine',110,t,1.3,amplop(t,.01,1.3,g),32);desis(t,.5,.01,g*.6,'lowpass',900,80)},
+  simbal(t,lama=1.6,g=.22){desis(t,lama,.01,g,'highpass',5000,7000)},
+  naikan(t,lama,g=.4){desis(t,lama,lama*.95,g,'bandpass',300,7000,2)},
+  tebas(t){desis(t,.22,.03,1.1,'bandpass',1200,9000,4);[1870,2793,4186].forEach(f=>nada('sine',f,t+.12,.45,amplop(t+.12,.005,.45,.1)))},
+  lonceng(n,t){[1,2.76,5.4].forEach((k,i)=>nada('sine',hz(n)*k,t,1.4,amplop(t,.005,1.4-i*.35,.14/(i+1))))}
+ };
+}
+const RESEP={
+ centang:[1,s=>{s.lonceng(81,0);s.lonceng(88,.09)}],
+ siap:[1.5,s=>{s.lonceng(76,0);s.lonceng(69,.3)}],
+ mulai:[1.8,s=>{s.boom(0);s.brass([57,64,69],0,1.2);s.simbal(0,1)}],
+ misi:[2.8,s=>{s.brass([53,60,65],0,.5);s.brass([55,62,67],.35,.5);s.brass([57,64,69,73],.7,1.8,.1);s.boom(.7,.8);s.simbal(.7);[81,85,88,93].forEach((n,i)=>s.lonceng(n,.85+i*.09))}],
+ pukul:[2.6,s=>{[.1,.42,.74].forEach(t=>{s.tebas(t);s.boom(t+.12,.75)});s.boom(1.1,1);s.simbal(1.1,1.2,.3)}],
+ hancur:[5,s=>{s.naikan(0,.8);[.8,1.05,1.4].forEach(t=>s.boom(t,1));s.simbal(.8,2,.5);s.brass([38,45],.8,1.2,.14);[[50,57,62,66],[52,59,64,68],[54,61,66,70]].forEach((c,i)=>s.brass(c,2+i*.35,i===2?2.6:.45,.09));s.boom(2.7);s.simbal(2.7,2.2,.35)}],
+ naik:[4,s=>{s.naikan(0,.9,.55);s.boom(.9);s.simbal(.9,2.5,.4);s.brass([50,57,62,66,69],.9,2.9,.09);[74,78,81,86,90,93].forEach((n,i)=>s.lonceng(n,1.05+i*.13))}]};
+function keWav(data,rate){
+ let puncak=.01;for(const v of data)puncak=Math.max(puncak,Math.abs(v));
+ const b=new DataView(new ArrayBuffer(44+data.length*2)),tulis=(p,s)=>[...s].forEach((c,i)=>b.setUint8(p+i,c.charCodeAt(0)));
+ tulis(0,'RIFF');b.setUint32(4,36+data.length*2,true);tulis(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,rate,true);b.setUint32(28,rate*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);tulis(36,'data');b.setUint32(40,data.length*2,true);
+ data.forEach((v,i)=>b.setInt16(44+i*2,v/puncak*31000,true));
+ return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+async function siapkanEfek(){
+ const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,R=32000;
+ for(const[k,[lama,isi]]of Object.entries(RESEP)){try{const a=new O(1,Math.ceil(R*lama),R),s=studio(a);isi(s);EFEK[k]={url:keWav((await a.startRendering()).getChannelData(0),R),lama}}catch(e){}}
+}
+function bunyi(k){
+ let e=EFEK[k];const f=muat('efek-'+k);if(f&&f.readyState>0)e={url:f.src,lama:Math.min(f.duration||3,6)};if(!e||S.sfx===false)return;
+ senyap=Date.now()+e.lama*1000;atur();
+ sfx.src=e.url;sfx.volume=1;sfx.play().catch(()=>{senyap=0});
+}
+// browser HP baru mengizinkan suara setelah layar disentuh
+document.addEventListener('pointerdown',()=>{if(terbuka)return;terbuka=true;sfx.src=keWav(new Float32Array(800),8000);sfx.play().catch(()=>{terbuka=false})},true);
+const efekSelesai=judul=>efek(0,`${percik(30,'#7dd3fc')}<div class="fxteks"><small>⚠ NOTIFIKASI SISTEM</small><b class="emas">${judul}</b><small>Hadiah diterima</small></div>`,1900,()=>bunyi('misi'));
 const STATS={str:'💪 Kekuatan',agi:'⚡ Kelincahan',vit:'❤️ Daya tahan',wil:'🔥 Tekad'};
 const fresh=()=>({name:'',mode:'pemula',level:1,xp:0,points:0,stats:{str:10,agi:10,vit:10,wil:10},streak:0,best:0,last:'',day:'',prog:{},target:{},claimed:false,dungeonDay:{},total:0,history:[]});
 let S=fresh(),tab='misi',run=null;
@@ -368,14 +408,14 @@ function gain(xp){
 function add(id,dir){
  if(S.claimed)return;const q=QUESTS.find(x=>x.id===id);
  let v=(S.prog[id]||0)+dir*q.step;S.prog[id]=Math.round(Math.max(0,Math.min(S.target[id],v))*10)/10;
- save();beep(520,.05);render();
+ save();if(dir>0&&S.prog[id]>=S.target[id])bunyi('centang');else beep(520,.05);render();
 }
 function claim(){
  if(S.claimed||!QUESTS.every(q=>(S.prog[q.id]||0)>=S.target[q.id]))return;
  S.claimed=true;S.streak++;S.best=Math.max(S.best,S.streak);S.last=S.day;S.total++;
  QUESTS.forEach(q=>S.stats[q.stat]++);S.stats.wil++;
  S.history.unshift({d:S.day,t:'Misi harian'});S.history=S.history.slice(0,150);
- const xp=100+Math.min(S.streak,10)*5,msg=gain(xp)+serang(100);
+ efekSelesai('MISI SELESAI!');const xp=100+Math.min(S.streak,10)*5,msg=gain(xp)+serang(100);
  popup('Misi Selesai',`Hadiah: +${xp} EXP, status naik.<br>Streak: ${S.streak} hari 🔥${msg}`);render();
 }
 function statusCard(){return `<section class="panel"><div class="row"><div><div class="dim">${esc(title())}</div><b style="font-size:20px">${esc(S.name)}</b><div>Level ${S.level} · 🔥 ${S.streak} hari</div></div><div class="rank"><span>${rank(S.level)}</span></div></div><div class="bar"><i style="width:${S.xp/need(S.level)*100}%"></i></div><div class="dim">EXP ${S.xp} / ${need(S.level)}</div></section>`}
@@ -393,7 +433,7 @@ const views={
   return `<section class="panel"><h2>Gerbang Dungeon</h2><p class="dim">Latihan sirkuit pakai timer. Pemanasan dulu ya. EXP sekali per dungeon per hari.</p>${DUNGEONS.map((d,i)=>[d,i]).sort((x,y)=>x[0].lv-y[0].lv).map(([d,i])=>`<div class="quest"><div class="row"><div><b>${S.level<d.lv?'🔒 ':''}${d.name}</b><div class="dim">${d.moves.length} gerakan × ${d.sec} dtk · ${S.dungeonDay[i]===S.day?'sudah ditaklukkan':'+'+d.xp+' EXP'}</div></div><span><button onclick="preview(${i})">Gerakan</button> <button onclick="enter(${i})" ${S.level<d.lv?'disabled':''}>${S.level<d.lv?'Lv '+d.lv:'Masuk'}</button></span></div></div>`).join('')}</section>`;
  },
  status(){return statusCard()+chart()+`<section class="panel"><h2>Status</h2><div class="stats">${Object.entries(STATS).map(([k,n])=>`<div class="stat"><span class="dim">${n}</span><span><b>${S.stats[k]}</b>${S.points?`<button onclick="up('${k}')">+</button>`:''}</span></div>`).join('')}</div><p class="dim" style="margin-top:10px">Poin tersisa: ${S.points} · Streak terbaik: ${S.best} · Misi tuntas: ${S.total}</p></section><section class="panel"><h2>Riwayat</h2>${S.history.length?S.history.slice(0,10).map(h=>`<div class="row quest"><span>${esc(h.t)}</span><span class="dim">${esc(h.d)}</span></div>`).join(''):'<p class="dim">Belum ada. Selesaikan misi pertamamu!</p>'}</section>`},
- atur(){return `<section class="panel"><h2>Pengaturan</h2><label class="dim">Nama pemburu</label><input id="nm" maxlength="20" value="${esc(S.name)}"><label class="dim">Tingkat kesulitan</label><select id="md">${Object.keys(MODE).map(m=>`<option ${m===S.mode?'selected':''}>${m}</option>`).join('')}</select><label class="dim">Musik latar</label><select onchange="S.musik=this.value==='ya';save();nyalakan()"><option value="ya">ya</option><option value="tidak" ${S.musik===false?'selected':''}>tidak</option></select><label class="dim">Volume musik</label><input type="range" min="10" max="100" value="${S.vol??70}" oninput="S.vol=+this.value;save();nyalakan()"><label class="dim">Bunyi aba-aba</label><select onchange="S.voice=this.value==='tidak'?false:this.value;save()"><option value="ya">suara dan bunyi</option><option value="bunyi" ${S.voice==='bunyi'?'selected':''}>bunyi saja</option><option value="tidak" ${S.voice===false?'selected':''}>mati</option></select><button onclick="nyalakan();say('Mulai')" style="margin-bottom:10px">Tes aba-aba</button><label class="dim">Animasi &amp; musik pembuka</label><select onchange="S.intro=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.intro===false?'selected':''}>tidak</option></select><button class="main" onclick="config()">Simpan</button></section><section class="panel"><h2>Data</h2><p class="dim">Data tersimpan di browser ini saja. Cadangkan sesekali.</p><div class="btns"><button onclick="backup()">Unduh cadangan</button><button onclick="document.getElementById('file').click()">Pulihkan</button><button onclick="reset()">Reset</button></div><input type="file" id="file" accept=".json" hidden onchange="restore(this)"></section>`}
+ atur(){return `<section class="panel"><h2>Pengaturan</h2><label class="dim">Nama pemburu</label><input id="nm" maxlength="20" value="${esc(S.name)}"><label class="dim">Tingkat kesulitan</label><select id="md">${Object.keys(MODE).map(m=>`<option ${m===S.mode?'selected':''}>${m}</option>`).join('')}</select><label class="dim">Musik latar</label><select onchange="S.musik=this.value==='ya';save();nyalakan()"><option value="ya">ya</option><option value="tidak" ${S.musik===false?'selected':''}>tidak</option></select><label class="dim">Volume musik</label><input type="range" min="10" max="100" value="${S.vol??70}" oninput="S.vol=+this.value;save();nyalakan()"><label class="dim">Efek suara</label><select onchange="S.sfx=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.sfx===false?'selected':''}>tidak</option></select><div class="btns" style="margin-bottom:10px">${[['misi','Misi'],['pukul','Boss kena'],['hancur','Boss kalah'],['naik','Level up']].map(([k,t])=>`<button onclick="bunyi('${k}')">▶ ${t}</button>`).join('')}</div><label class="dim">Bunyi aba-aba</label><select onchange="S.voice=this.value==='tidak'?false:this.value;save()"><option value="ya">suara dan bunyi</option><option value="bunyi" ${S.voice==='bunyi'?'selected':''}>bunyi saja</option><option value="tidak" ${S.voice===false?'selected':''}>mati</option></select><button onclick="nyalakan();say('Mulai')" style="margin-bottom:10px">Tes aba-aba</button><label class="dim">Animasi &amp; musik pembuka</label><select onchange="S.intro=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.intro===false?'selected':''}>tidak</option></select><button class="main" onclick="config()">Simpan</button></section><section class="panel"><h2>Data</h2><p class="dim">Data tersimpan di browser ini saja. Cadangkan sesekali.</p><div class="btns"><button onclick="backup()">Unduh cadangan</button><button onclick="document.getElementById('file').click()">Pulihkan</button><button onclick="reset()">Reset</button></div><input type="file" id="file" accept=".json" hidden onchange="restore(this)"></section>`}
 };
 function render(){
  newDay();
@@ -420,12 +460,12 @@ function clearDungeon(){
  const {d,n,fokus}=run;clearInterval(run.t);run=null;sleep();newDay();
  let msg='Sudah dapat EXP hari ini, tapi latihanmu tetap berarti!';
  if(fokus){
-  S.otot=S.otot||{};S.fokusTgl=S.fokusTgl||{};S.otot[fokus]=(S.otot[fokus]||0)+1;
-  if(S.fokusTgl[fokus]!==S.day){S.fokusTgl[fokus]=S.day;S.stats.str++;S.history.unshift({d:S.day,t:'Fokus '+d.nama});msg='+70 EXP, kekuatan +1'+gain(70)+serang(80)}
-  save();say('Selesai');popup('Latihan Selesai',msg);render();return;
+  S.otot=S.otot||{};S.fokusTgl=S.fokusTgl||{};efekSelesai('LATIHAN SELESAI!');
+  if(S.fokusTgl[fokus]!==S.day){S.otot[fokus]=(S.otot[fokus]||0)+1;S.fokusTgl[fokus]=S.day;S.stats.str++;S.history.unshift({d:S.day,t:'Fokus '+d.nama});msg='+70 EXP, kekuatan +1'+gain(70)+serang(80)}
+  save();popup('Latihan Selesai',msg+`<br><br>Level otot ${otot(fokus)} · ${S.otot[fokus]%3}/3 menuju level berikutnya`);render();return;
  }
  if(S.dungeonDay[n]!==S.day){S.dungeonDay[n]=S.day;S.stats.vit++;S.history.unshift({d:S.day,t:d.name});msg=`+${d.xp} EXP, daya tahan +1`+gain(d.xp)+serang(d.xp)}
- say('Selesai');popup('Dungeon Ditaklukkan',msg);render();
+ efekSelesai('DUNGEON DITAKLUKKAN!');popup('Dungeon Ditaklukkan',msg);render();
 }
 function quit(){clearInterval(run.t);run=null;sleep();render()}
 function config(){
@@ -441,7 +481,7 @@ function welcome(){
  popup('⚠ Notifikasi Sistem',`Kamu terpilih sebagai <b>Pemburu</b>.<br>Siapa namamu?<input id="first" maxlength="20" placeholder="Ketik nama">`,()=>{S.name=$('first').value.trim()||'Pemburu';save();render()});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!run)render()});
-render();if(!S.name)welcome();pembuka();
+siapkanEfek();render();if(!S.name)welcome();pembuka();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
 </body>
