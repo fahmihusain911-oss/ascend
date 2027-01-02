@@ -59,6 +59,34 @@ input,select{width:100%;background:#08101f;color:var(--text);border:1px solid va
 @keyframes lepas{from{transform:scale(.55)}to{transform:scale(1.35)}}
 @keyframes kilat{from{opacity:.9}to{opacity:0}}
 @keyframes muncul{from{opacity:0;transform:scale(1.8);filter:blur(8px)}}
+nav button{padding:8px 2px}
+.boss{width:150px;height:150px;overflow:visible;filter:drop-shadow(0 0 10px currentColor)}
+.napas{animation:napas 2.4s ease-in-out infinite}
+.mata{animation:mata 1.6s ease-in-out infinite}
+.kalah .boss{filter:grayscale(1);opacity:.3}.kalah .napas,.kalah .mata{animation:none}
+.fx{position:fixed;inset:0;z-index:15;display:grid;place-items:center;overflow:hidden;background:#02040bfa;text-align:center;cursor:pointer}
+.fx>*{grid-area:1/1}
+.fxteks{z-index:2;width:min(330px,90vw)}
+.fxteks b{display:block;font-size:28px;letter-spacing:3px;animation:muncul .5s}
+.fxteks small{display:block;letter-spacing:2px;color:#bae6fd;margin:6px 0}
+.fxteks .emas{color:#fde68a;text-shadow:0 0 20px #f59e0b;font-size:34px}
+.angka{font-size:96px;font-weight:800;line-height:1.1;text-shadow:0 0 30px #38bdf8;animation:muncul 1s}
+.sinar{width:200vmax;height:200vmax;place-self:center;background:repeating-conic-gradient(#f59e0b33 0 8deg,transparent 8deg 20deg);border-radius:50%;animation:putar 12s linear infinite;position:absolute}
+.percik{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;opacity:0;animation:percik 1.4s ease-out forwards}
+.arena{position:relative;height:210px;display:grid;place-items:center}
+.arena .boss{width:190px;height:190px;animation:kena .25s 3 .1s}
+.tebas{position:absolute;width:240px;height:6px;border-radius:9px;background:linear-gradient(90deg,transparent,#fff,transparent);box-shadow:0 0 14px #fff;transform:rotate(-40deg) scaleX(0);animation:tebas .35s .1s ease-out}
+.tebas.dua{transform:rotate(35deg) scaleX(0);animation-delay:.35s;--s:35deg}.tebas.tiga{transform:rotate(-8deg) scaleX(0);animation-delay:.6s;--s:-8deg}
+.dmg{position:absolute;font-size:52px;font-weight:900;color:#fff;text-shadow:0 0 12px #ef4444,2px 3px 0 #991b1b;opacity:0;animation:dmg 1.6s .7s forwards}
+.hpfx{transition:width .9s!important}
+.arena.hancur .boss{animation:hancur 1.6s .3s forwards}
+@keyframes napas{50%{transform:translateY(-6px)}}
+@keyframes mata{50%{opacity:.35}}
+@keyframes kena{25%{transform:translateX(-14px);filter:brightness(3)}75%{transform:translateX(14px)}}
+@keyframes tebas{30%,70%{transform:rotate(var(--s,-40deg)) scaleX(1);opacity:1}100%{transform:rotate(var(--s,-40deg)) scaleX(1);opacity:0}}
+@keyframes dmg{0%{opacity:0;transform:scale(2.5)}20%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-60px)}}
+@keyframes percik{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.3)}}
+@keyframes hancur{30%{transform:scale(1.25) rotate(6deg);filter:brightness(4)}100%{transform:scale(0) rotate(-40deg);opacity:0}}
 </style>
 </head>
 <body>
@@ -191,7 +219,7 @@ function muat(nama){
 ['musik','mulai','bersiap','istirahat','selesai',...LAGU_DUNGEON].forEach(muat);
 const seru=()=>!!document.getElementById('intro')||!!(run&&!run.rest&&!run.pause);
 const volume=()=>S.musik===false?0:(S.vol??70)/100;
-const pilihan=()=>(run&&muat(LAGU_DUNGEON[run.n]))||muat('musik');
+const pilihan=()=>(run&&muat(run.fokus?run.lagu:LAGU_DUNGEON[run.n]))||muat('musik');
 function atur(){
  const m=mesin;if(!m)return;const lagu=pilihan(),v=volume()*(Date.now()<redam?.2:1);
  m.bgm.gain.value=lagu?0:v*.8;
@@ -232,6 +260,75 @@ function say(t){
 }
 function sambutan(){if(!mesin)return;const m=mesin,s=m.a.currentTime+.02;
  suara(m,55,s,1.5,'sawtooth',.25,{ke:440,naik:.9,lp:3000});suara(m,140,s+1.5,.9,'sine',1,{ke:30});derau(m,s+1.5,.3,.4,800);}
+// ===== Latihan Fokus =====
+const FOKUS={
+ perut:['🔥','Perut',['Sit-up','Dead bug','Plank','Bicycle crunch'],['Sit-up','Leg raise','Bicycle crunch','Plank','Russian twist'],['Leg raise','Bicycle crunch','V-up','Russian twist','Mountain climber','Plank']],
+ kaki:['🦵','Kaki',['Squat','Reverse lunge','Calf raise','Glute bridge'],['Squat','Lunge','Wall sit','Calf raise','Glute bridge'],['Squat jump','Lunge','Skater jump','Wall sit','Goblet squat','Calf raise']],
+ lengan:['💪','Lengan',['Knee push-up','Tricep dip di kursi','Arm circle','Shoulder tap'],['Diamond push-up','Tricep dip di kursi','Plank up-down','Shoulder tap','Arm circle'],['Diamond push-up','Tricep dip di kursi','Plank up-down','Bear crawl','Pike push-up','Dumbbell row']],
+ dada:['🛡️','Dada',['Knee push-up','Incline push-up','Wide knee push-up','Plank'],['Push-up','Wide push-up','Incline push-up','Shoulder tap','Knee push-up'],['Push-up','Wide push-up','Diamond push-up','Decline push-up','Push-up tempo pelan','Plank up-down']],
+ punggung:['🦅','Punggung',['Superman','Reverse snow angel','Bird dog','Glute bridge'],['Superman','Reverse snow angel','Bird dog','Dumbbell row','Plank'],['Superman','Reverse snow angel','Dumbbell row','Bear crawl','Bird dog','Superman tahan']],
+ bahu:['⛰️','Bahu',['Arm circle','Shoulder tap','Wall push-up','Reverse snow angel'],['Pike push-up','Shoulder tap','Arm circle','Dumbbell shoulder press','Plank up-down'],['Pike push-up','Dumbbell shoulder press','Bear crawl','Plank up-down','Shoulder tap','Decline push-up']]};
+const TINGKAT=[['Pemula',30,20,2],['Menengah',40,15,2],['Mahir',45,15,3]];
+const CARA={'Sit-up':'Lutut ditekuk, angkat badan pakai perut.','Dead bug':'Telentang, luruskan tangan dan kaki berlawanan bergantian.','Plank':'Tumpu di siku, badan lurus.','Bicycle crunch':'Siku menuju lutut berlawanan, bergantian.','Leg raise':'Telentang, angkat kaki lurus lalu turunkan pelan.','Russian twist':'Duduk condong ke belakang, putar badan kiri dan kanan.','V-up':'Telentang, angkat tangan dan kaki bertemu di atas perut.','Mountain climber':'Posisi push-up, tarik lutut ke dada bergantian.','Squat':'Pinggul ke belakang, tumit menempel.','Reverse lunge':'Melangkah ke belakang, turunkan lutut.','Lunge':'Melangkah ke depan, turunkan pinggul.','Calf raise':'Jinjit lalu turun pelan.','Glute bridge':'Telentang, angkat pinggul.','Wall sit':'Sandar di tembok, tahan posisi duduk.','Squat jump':'Squat lalu lompat, mendarat lembut.','Skater jump':'Lompat ke samping bergantian.','Goblet squat':'Squat sambil memegang beban di dada.','Knee push-up':'Push-up bertumpu di lutut.','Tricep dip di kursi':'Tangan di tepi kursi yang kokoh, tekuk siku ke belakang.','Arm circle':'Rentangkan tangan, putar membentuk lingkaran kecil.','Shoulder tap':'Posisi push-up, sentuh bahu bergantian.','Diamond push-up':'Push-up dengan kedua tangan membentuk berlian.','Plank up-down':'Dari plank siku naik ke tangan lurus, lalu turun lagi.','Bear crawl':'Merangkak dengan lutut sedikit terangkat.','Pike push-up':'Pinggul tinggi, turunkan kepala ke arah lantai.','Dumbbell row':'Badan condong, tarik beban ke pinggang.','Incline push-up':'Tangan di kursi atau meja yang kokoh.','Wide knee push-up':'Push-up lutut dengan tangan lebar.','Push-up':'Badan lurus, turunkan dada.','Wide push-up':'Tangan lebih lebar dari bahu.','Decline push-up':'Kaki di atas kursi, tangan di lantai.','Push-up tempo pelan':'Turun 3 detik, tahan sebentar, lalu naik.','Superman':'Tengkurap, angkat tangan dan kaki.','Superman tahan':'Posisi superman, tahan tanpa turun.','Reverse snow angel':'Tengkurap, ayun tangan dari atas ke pinggul.','Bird dog':'Merangkak, luruskan tangan dan kaki berlawanan.','Wall push-up':'Push-up berdiri bertumpu ke tembok.','Dumbbell shoulder press':'Dorong beban ke atas kepala.'};
+const cara=m=>CARA[m]?`<div class="dim">${CARA[m]}</div>`:'';
+const otot=k=>1+Math.floor(((S.otot||{})[k]||0)/3);
+let tingkat=0;
+const sesiFokus=(k,t)=>{const[ikon,nama,...daftar]=FOKUS[k],[tn,sec,rest,putaran]=TINGKAT[t];return{name:`${ikon} Fokus ${nama}`,nama,sec,rest,putaran,moves:[].concat(...Array(putaran).fill(daftar[t]))}};
+function intip(k){const d=sesiFokus(k,tingkat);popup(d.name,`<span style="display:block;max-height:60vh;overflow:auto"><span class="dim">${d.putaran} putaran, ${d.sec} dtk kerja, ${d.rest} dtk istirahat</span>${d.moves.slice(0,d.moves.length/d.putaran).map(m=>`<span style="display:block;margin-top:10px"><b>${m}</b>${cara(m)}${alt(m)}</span>`).join('')}</span>`)}
+function laguAcak(){
+ const ada=['musik',...LAGU_DUNGEON].filter(n=>muat(n)&&berkas[n].el.readyState>0);
+ return ada[Math.floor(Math.random()*ada.length)]||'musik';
+}
+function latih(k){
+ const mulai=()=>mulaiSesi(sesiFokus(k,tingkat),{fokus:k,n:Math.floor(Math.random()*10),lagu:laguAcak()});
+ const k2=(S.fokusTgl||{})[k];
+ if(k2===yesterday())popup('Saran Sistem',`Otot ${FOKUS[k][1].toLowerCase()} baru dilatih kemarin. Lebih baik istirahat dulu. Tetap lanjut?`,mulai,true);else mulai();
+}
+function layarFokus(){return `<section class="panel"><h2>Latihan Fokus</h2><p class="dim">Pilih tingkat, lalu bagian tubuh. EXP sekali per bagian per hari.</p><div class="btns" style="margin-bottom:8px">${TINGKAT.map((t,i)=>`<button style="flex:1;${i===tingkat?'background:#1d4ed8':''}" onclick="tingkat=${i};render()">${t[0]}</button>`).join('')}</div>${Object.entries(FOKUS).map(([k,[ikon,nama]])=>`<div class="quest"><div class="row"><div><b>${ikon} ${nama}</b><div class="dim">Level otot ${otot(k)}${(S.fokusTgl||{})[k]===S.day?' · selesai hari ini':''}</div></div><span><button onclick="intip('${k}')">Gerakan</button> <button onclick="latih('${k}')">Latih</button></span></div></div>`).join('')}</section>`}
+
+// ===== Antrean efek layar penuh =====
+let antre=[],sibuk=false;
+function efek(urut,html,lama,aksi){antre.push({urut,html,lama,aksi});if(!sibuk){sibuk=true;setTimeout(tampilEfek,0)}}
+function tampilEfek(){
+ antre.sort((a,b)=>a.urut-b.urut);const f=antre.shift();if(!f){sibuk=false;if(!run)render();return}
+ const el=document.createElement('div');el.className='fx';el.innerHTML=f.html;document.body.appendChild(el);
+ try{f.aksi&&f.aksi(el)}catch(e){}
+ let selesai=false;const tutup=()=>{if(selesai)return;selesai=true;el.remove();tampilEfek()};
+ setTimeout(()=>el.onclick=tutup,600);setTimeout(tutup,f.lama);
+}
+function bunyiEfek(jenis){
+ if(S.voice===false||!mesin)return;const m=mesin,s=m.a.currentTime+.02,o={keluar:m.komp,asli:1};redam=Date.now()+2200;
+ if(jenis==='pukul')[0,.25,.5].forEach(t=>{suara(m,220,s+t,.25,'square',.5,{...o,ke:40});suara(m,1800,s+t,.12,'sawtooth',.2,{...o,ke:200})});
+ else if(jenis==='hancur'){suara(m,120,s,1.4,'sawtooth',.7,{...o,ke:25});[523,659,784,1047,1319].forEach((f,i)=>suara(m,f,s+.8+i*.14,.9,'triangle',.4,o))}
+ else [392,523,659,784,1047].forEach((f,i)=>{suara(m,f,s+i*.12,i===4?1.5:.4,'square',.18,o);suara(m,f/2,s+i*.12,i===4?1.5:.4,'triangle',.3,o)});
+}
+const percik=(n,warna)=>[...Array(n)].map(()=>{const a=Math.random()*6.28,r=90+Math.random()*220;return `<i class="percik" style="--x:${(Math.cos(a)*r).toFixed(0)}px;--y:${(Math.sin(a)*r).toFixed(0)}px;background:${warna};animation-delay:${(Math.random()*.25).toFixed(2)}s"></i>`}).join('');
+function efekNaikLevel(level,rankLama){
+ const r=rank(level);
+ efek(3,`<div class="sinar"></div>${percik(50,'#fde68a')}<div class="fxteks"><small>⚠ NOTIFIKASI SISTEM</small><b class="emas">LEVEL UP!</b><div class="angka">${level}</div><small>${r!==rankLama?`NAIK RANK: ${rankLama} → ${r}`:`Rank ${r}`} · +poin status</small></div>`,4000,()=>{bunyiEfek('naik');try{navigator.vibrate&&navigator.vibrate([100,60,100,60,300])}catch(e){}});
+}
+
+// ===== Boss Mingguan =====
+const BOSS=[['Golem Obsidian','#a78bfa'],['Iblis Bara','#f87171'],['Penjaga Es Abadi','#7dd3fc'],['Raja Racun','#4ade80'],['Ksatria Kutukan','#fbbf24'],['Bayangan Kelaparan','#f472b6']];
+function boss(){
+ const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);const minggu=dstr(d);
+ if(!S.boss||S.boss.minggu!==minggu){const max=Math.min(1500,600+(S.level-1)*25);S.boss={minggu,max,hp:max,urut:S.boss?S.boss.urut+1:0};save()}
+ return S.boss;
+}
+const gambarBoss=warna=>`<svg class="boss" viewBox="0 0 120 120" style="color:${warna}"><ellipse cx="60" cy="112" rx="38" ry="5" fill="currentColor" opacity=".25"/><g class="napas"><path d="M30 42L8 8l32 20zM90 42l22-34-32 20z" fill="currentColor"/><path d="M60 20l30 16 6 30-14 12 4 30H68l-8-18-8 18H34l4-30-14-12 6-30z" fill="#1b1030" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M24 50L4 68l6 26 10-6-2-16 14-8zM96 50l20 18-6 26-10-6 2-16-14-8z" fill="#1b1030" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path class="mata" d="M43 42l13 6-11 5zM77 42l-13 6 11 5z" fill="currentColor"/><path d="M47 62l5 6 4-5 4 6 4-6 4 5 5-6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle class="mata" cx="60" cy="80" r="6" fill="currentColor"/></g></svg>`;
+function kartuBoss(){
+ const b=boss(),[nama,warna]=BOSS[b.urut%BOSS.length],mati=b.hp<=0;
+ return `<section class="panel" style="text-align:center;border-color:${warna}"><h2>Boss Mingguan</h2><b>${nama}</b><div class="${mati?'kalah':''}">${gambarBoss(warna)}</div><div class="bar" style="height:12px"><i style="width:${b.hp/b.max*100}%;background:${warna}"></i></div><div class="dim">${mati?'✔ Sudah dikalahkan. Boss baru muncul hari Senin.':`HP ${b.hp} / ${b.max} · selesaikan latihan untuk menyerang. Hadiah: 250 EXP + 5 poin`}</div></section>`;
+}
+function serang(dmg){
+ const b=boss();if(b.hp<=0)return '';
+ const[nama,warna]=BOSS[b.urut%BOSS.length],lama=b.hp;b.hp=Math.max(0,b.hp-dmg);save();
+ efek(1,`<div class="fxteks"><small>KAMU MENYERANG!</small><b style="color:${warna}">${nama}</b><div class="arena">${gambarBoss(warna)}<span class="tebas"></span><span class="tebas dua"></span><span class="tebas tiga"></span><span class="dmg">-${lama-b.hp}</span></div><div class="bar" style="height:14px"><i class="hpfx" style="width:${lama/b.max*100}%;background:${warna}"></i></div><small>HP ${b.hp} / ${b.max}</small></div>`,3000,el=>{bunyiEfek('pukul');try{navigator.vibrate&&navigator.vibrate([80,150,80,150,80])}catch(e){}setTimeout(()=>{const h=el.querySelector('.hpfx');h.style.width=b.hp/b.max*100+'%'},900)});
+ if(b.hp>0)return `<br>Boss kena ${lama-b.hp} damage!`;
+ efek(2,`${percik(70,warna)}<div class="fxteks"><div class="arena hancur">${gambarBoss(warna)}</div><b class="emas">BOSS DIKALAHKAN!</b><small>${nama} telah tumbang<br>+250 EXP · +5 poin status</small></div>`,4200,()=>bunyiEfek('hancur'));
+ S.points+=5;S.history.unshift({d:S.day,t:'Boss: '+nama});
+ return '<br>Boss mingguan tumbang!'+gain(250);
+}
 const STATS={str:'💪 Kekuatan',agi:'⚡ Kelincahan',vit:'❤️ Daya tahan',wil:'🔥 Tekad'};
 const fresh=()=>({name:'',mode:'pemula',level:1,xp:0,points:0,stats:{str:10,agi:10,vit:10,wil:10},streak:0,best:0,last:'',day:'',prog:{},target:{},claimed:false,dungeonDay:{},total:0,history:[]});
 let S=fresh(),tab='misi',run=null;
@@ -262,10 +359,10 @@ function popup(t,body,ok,cancel){
  $('mno').onclick=()=>$('modal').style.display='none';
 }
 function gain(xp){
- S.xp+=xp;let up=0;
+ S.xp+=xp;let up=0;const rankLama=rank(S.level);
  while(S.xp>=need(S.level)){S.xp-=need(S.level);S.level++;S.points+=3;up++}
  save();
- if(up){beep(660);setTimeout(()=>beep(990,.3),160)}
+ if(up)efekNaikLevel(S.level,rankLama);
  return up?`<br><br><b style="color:var(--warn)">LEVEL UP! Kamu sekarang Level ${S.level}</b><br>+${up*3} poin status`:'';
 }
 function add(id,dir){
@@ -278,20 +375,21 @@ function claim(){
  S.claimed=true;S.streak++;S.best=Math.max(S.best,S.streak);S.last=S.day;S.total++;
  QUESTS.forEach(q=>S.stats[q.stat]++);S.stats.wil++;
  S.history.unshift({d:S.day,t:'Misi harian'});S.history=S.history.slice(0,150);
- const xp=100+Math.min(S.streak,10)*5,msg=gain(xp);
+ const xp=100+Math.min(S.streak,10)*5,msg=gain(xp)+serang(100);
  popup('Misi Selesai',`Hadiah: +${xp} EXP, status naik.<br>Streak: ${S.streak} hari 🔥${msg}`);render();
 }
 function statusCard(){return `<section class="panel"><div class="row"><div><div class="dim">${esc(title())}</div><b style="font-size:20px">${esc(S.name)}</b><div>Level ${S.level} · 🔥 ${S.streak} hari</div></div><div class="rank"><span>${rank(S.level)}</span></div></div><div class="bar"><i style="width:${S.xp/need(S.level)*100}%"></i></div><div class="dim">EXP ${S.xp} / ${need(S.level)}</div></section>`}
 const views={
  misi(){
   const all=QUESTS.every(q=>(S.prog[q.id]||0)>=S.target[q.id]);
-  return statusCard()+`<section class="panel"><h2>Misi Harian</h2>${isRest()?'<p class="dim">🌙 Hari Minggu = hari istirahat. Misi boleh dilewati, streak aman.</p>':''}
+  return statusCard()+kartuBoss()+`<section class="panel"><h2>Misi Harian</h2>${isRest()?'<p class="dim">🌙 Hari Minggu = hari istirahat. Misi boleh dilewati, streak aman.</p>':''}
   ${QUESTS.map(q=>{const p=S.prog[q.id]||0,t=S.target[q.id];return `<div class="quest ${p>=t?'done':''}"><div class="row"><b>${p>=t?'✔ ':''}${q.name}</b><span>[${p}/${t} ${q.unit}]</span></div><div class="bar"><i style="width:${p/t*100}%"></i></div><div class="row"><span class="dim">${q.tip}</span><span class="btns"><button onclick="add('${q.id}',-1)" ${S.claimed?'disabled':''}>−</button><button onclick="add('${q.id}',1)" ${S.claimed?'disabled':''}>+${q.step}</button></span></div></div>`}).join('')}
   <p class="dim" style="margin:10px 0">⚠️ Boleh dicicil. Berhenti kalau nyeri, pusing, atau sesak.</p>
   <button class="main" onclick="claim()" ${!all||S.claimed?'disabled':''}>${S.claimed?'Hadiah sudah diambil ✔':'Klaim Hadiah'}</button></section>`;
  },
+ fokus(){return run?views.dungeon():layarFokus()},
  dungeon(){
-  if(run)return `<section class="panel" style="text-align:center"><h2>${run.d.name}</h2><div class="dim">${run.list[run.i].tahap} · ${run.i+1} / ${run.list.length}</div><b style="font-size:22px">${run.rest?'Istirahat. Berikutnya: ':''}${run.list[run.i].n}</b>${alt(run.list[run.i].n)}<div class="big" id="clock">${run.left}</div><div class="btns" style="justify-content:center"><button onclick="run.pause=!run.pause;render()">${run.pause?'Lanjut':'Jeda'}</button><button onclick="quit()">Menyerah</button></div></section>`;
+  if(run)return `<section class="panel" style="text-align:center"><h2>${run.d.name}</h2><div class="dim">${run.list[run.i].tahap} · ${run.i+1} / ${run.list.length}</div><b style="font-size:22px">${run.rest?'Istirahat. Berikutnya: ':''}${run.list[run.i].n}</b>${cara(run.list[run.i].n)}${alt(run.list[run.i].n)}<div class="big" id="clock">${run.left}</div><div class="btns" style="justify-content:center"><button onclick="run.pause=!run.pause;render()">${run.pause?'Lanjut':'Jeda'}</button><button onclick="quit()">Menyerah</button></div></section>`;
   return `<section class="panel"><h2>Gerbang Dungeon</h2><p class="dim">Latihan sirkuit pakai timer. Pemanasan dulu ya. EXP sekali per dungeon per hari.</p>${DUNGEONS.map((d,i)=>[d,i]).sort((x,y)=>x[0].lv-y[0].lv).map(([d,i])=>`<div class="quest"><div class="row"><div><b>${S.level<d.lv?'🔒 ':''}${d.name}</b><div class="dim">${d.moves.length} gerakan × ${d.sec} dtk · ${S.dungeonDay[i]===S.day?'sudah ditaklukkan':'+'+d.xp+' EXP'}</div></div><span><button onclick="preview(${i})">Gerakan</button> <button onclick="enter(${i})" ${S.level<d.lv?'disabled':''}>${S.level<d.lv?'Lv '+d.lv:'Masuk'}</button></span></div></div>`).join('')}</section>`;
  },
  status(){return statusCard()+chart()+`<section class="panel"><h2>Status</h2><div class="stats">${Object.entries(STATS).map(([k,n])=>`<div class="stat"><span class="dim">${n}</span><span><b>${S.stats[k]}</b>${S.points?`<button onclick="up('${k}')">+</button>`:''}</span></div>`).join('')}</div><p class="dim" style="margin-top:10px">Poin tersisa: ${S.points} · Streak terbaik: ${S.best} · Misi tuntas: ${S.total}</p></section><section class="panel"><h2>Riwayat</h2>${S.history.length?S.history.slice(0,10).map(h=>`<div class="row quest"><span>${esc(h.t)}</span><span class="dim">${esc(h.d)}</span></div>`).join(''):'<p class="dim">Belum ada. Selesaikan misi pertamamu!</p>'}</section>`},
@@ -300,14 +398,14 @@ const views={
 function render(){
  newDay();
  $('app').innerHTML=views[tab]();
- $('nav').innerHTML=[['misi','📜 Misi'],['dungeon','⚔️ Dungeon'],['status','📊 Status'],['atur','⚙️ Atur']].map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${n}</button>`).join('');
+ $('nav').innerHTML=[['misi','📜 Misi'],['dungeon','⚔️ Dungeon'],['fokus','🎯 Fokus'],['status','📊 Status'],['atur','⚙️ Atur']].map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${n}</button>`).join('');
 }
 function up(k){if(S.points>0){S.points--;S.stats[k]++;save();render()}}
-function enter(i){
- const d=DUNGEONS[i];
+function enter(i){mulaiSesi(DUNGEONS[i],{n:i})}
+function mulaiSesi(d,info){
  const item=(tahap,sec,rest)=>n=>({n,tahap,sec,rest});
  const list=[...WARM.map(item('Pemanasan',20,5)),...d.moves.map(item('Latihan',d.sec,d.rest)),...COOL.map(item('Pendinginan',20,5))];
- run={d,list,n:i,i:0,rest:true,left:10,pause:false,end:0};beep();say('Bersiap, '+list[0].n);awake();atur();render();
+ run={d,list,...info,i:0,rest:true,left:10,pause:false,end:0};tab=info.fokus?'fokus':'dungeon';beep();say('Bersiap, '+list[0].n);awake();atur();render();
  run.t=setInterval(tick,1000);
 }
 function tick(){
@@ -316,12 +414,17 @@ function tick(){
   if(run.rest){run.rest=false;run.left=run.list[run.i].sec;say('Mulai')}
  else if(++run.i<run.list.length){run.rest=true;run.left=run.list[run.i].rest;say('Berikutnya, '+run.list[run.i].n)}
  else return clearDungeon();
- if(tab==='dungeon')render();
+ if(tab==='dungeon'||tab==='fokus')render();
 }
 function clearDungeon(){
- const {d,n}=run;clearInterval(run.t);run=null;sleep();newDay();
+ const {d,n,fokus}=run;clearInterval(run.t);run=null;sleep();newDay();
  let msg='Sudah dapat EXP hari ini, tapi latihanmu tetap berarti!';
- if(S.dungeonDay[n]!==S.day){S.dungeonDay[n]=S.day;S.stats.vit++;S.history.unshift({d:S.day,t:d.name});msg=`+${d.xp} EXP, daya tahan +1`+gain(d.xp)}
+ if(fokus){
+  S.otot=S.otot||{};S.fokusTgl=S.fokusTgl||{};S.otot[fokus]=(S.otot[fokus]||0)+1;
+  if(S.fokusTgl[fokus]!==S.day){S.fokusTgl[fokus]=S.day;S.stats.str++;S.history.unshift({d:S.day,t:'Fokus '+d.nama});msg='+70 EXP, kekuatan +1'+gain(70)+serang(80)}
+  save();say('Selesai');popup('Latihan Selesai',msg);render();return;
+ }
+ if(S.dungeonDay[n]!==S.day){S.dungeonDay[n]=S.day;S.stats.vit++;S.history.unshift({d:S.day,t:d.name});msg=`+${d.xp} EXP, daya tahan +1`+gain(d.xp)+serang(d.xp)}
  say('Selesai');popup('Dungeon Ditaklukkan',msg);render();
 }
 function quit(){clearInterval(run.t);run=null;sleep();render()}
