@@ -137,8 +137,11 @@ function pembuka(){
  };
 }
 // ===== Musik latar: memakai musik.mp3 jika ada, kalau tidak pakai musik buatan =====
-const AKOR=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]]; // Am F C G
-const MELODI=[[76,0,0,74,0,72,0,0,76,0,79,0,81,0,0,0],[77,0,0,76,0,72,0,0,69,0,72,0,76,0,0,0],[79,0,0,76,0,72,0,0,76,0,79,0,84,0,0,0],[83,0,0,79,0,74,0,0,79,0,81,0,83,0,86,0]];
+// Musik bergaya opening anime (melodi orisinal). Dua progresi: "royal road" F-G-Em-Am dan minor Am-F-C-G
+const PROG=[[[53,57,60],[55,59,62],[52,55,59],[57,60,64]],[[57,60,64],[53,57,60],[48,52,55],[55,59,62]]];
+const MELODI=[ // per progresi, 4 birama x 16 ketukan (0 = diam)
+ [[81,0,79,0,81,0,84,0,0,0,81,0,79,0,76,0],[79,0,0,0,83,0,81,0,79,0,74,0,76,0,79,0],[76,0,0,79,0,0,83,0,86,0,83,0,79,0,0,0],[84,0,0,0,83,0,81,0,0,0,76,0,79,0,81,0]],
+ [[76,0,76,0,81,0,0,76,0,0,84,0,83,0,81,0],[77,0,0,0,81,0,0,0,84,0,83,0,81,0,77,0],[79,0,79,0,76,0,0,79,0,0,84,0,86,0,88,0],[86,0,0,0,83,0,0,0,79,0,81,0,83,0,86,0]]];
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function rakit(a){
  const komp=a.createDynamicsCompressor(),bgm=a.createGain(),gema=a.createDelay(),balik=a.createGain();
@@ -148,6 +151,7 @@ function rakit(a){
 }
 function suara(m,f,t,lama,tipe,g,o={}){
  const a=m.a,s=a.createOscillator(),e=a.createGain(),lp=a.createBiquadFilter();
+ const geser=o.asli||o.ke?1:Math.pow(2,(m.geser||0)/12);f*=geser;
  s.type=tipe;s.frequency.setValueAtTime(f,t);if(o.ke)s.frequency.exponentialRampToValueAtTime(o.ke,t+lama);
  lp.type='lowpass';lp.frequency.value=o.lp||8000;
  e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g,t+(o.naik||.008));e.gain.exponentialRampToValueAtTime(.0001,t+lama);
@@ -157,45 +161,74 @@ function derau(m,t,lama,g,frek){
  const a=m.a,s=a.createBufferSource(),f=a.createBiquadFilter(),e=a.createGain();s.buffer=m.desis;f.type='highpass';f.frequency.value=frek;
  e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(.0001,t+lama);s.connect(f);f.connect(e);e.connect(m.bgm);s.start(t);s.stop(t+lama);
 }
+function gitar(m,n,t,lama,g){ // gitar distorsi: power chord lewat waveshaper
+ if(!m.fuzz){const w=m.a.createWaveShaper(),k=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;k[i]=Math.tanh(x*9)}w.curve=k;
+  const lp=m.a.createBiquadFilter(),v=m.a.createGain();lp.type='lowpass';lp.frequency.value=3000;v.gain.value=.11;w.connect(lp);lp.connect(v);v.connect(m.bgm);m.fuzz=w}
+ [n,n+7,n+12].forEach(x=>suara(m,hz(x),t,lama,'sawtooth',g,{keluar:m.fuzz,lp:4000}));
+}
 function langkah(m,i,t,seru){ // satu ketukan 1/16
- const bar=Math.floor(i/16)%4,k=i%16,c=AKOR[bar];
- if(k===0)c.forEach(n=>[-6,6].forEach(c2=>suara(m,hz(n)*Math.pow(2,c2/1200),t,1.95,'sawtooth',.035,{naik:.25,lp:seru?2200:1100})));
+ const g=m.gaya||0,bar=Math.floor(i/16)%4,k=i%16,c=PROG[g][bar],n=MELODI[g][bar][k];
  if(seru){
-  if(k%4===0)suara(m,150,t,.28,'sine',.75,{ke:42});
-  if(k===4||k===12){derau(m,t,.18,.3,1500);suara(m,190,t,.12,'triangle',.2)}
-  if(k%2===0)derau(m,t,.04,k%4===2?.14:.07,7000);
-  if(k%2===0)suara(m,hz(c[0]-24+(k%4===2?12:0)),t,.2,'sawtooth',.22,{lp:600});
-  const n=MELODI[bar][k];if(n)suara(m,hz(n),t,.34,'square',.07,{lp:3200,gema:1});
- }else{
-  if(k===0||k===8)suara(m,hz(c[0]-24),t,.9,'sine',.3,{naik:.03});
-  if(k%4===2)suara(m,hz(c[(k>>2)%3]+12),t,.9,'sine',.09,{gema:1});
-  if(k===0&&bar%2===0)suara(m,hz(MELODI[bar][0]),t,1.6,'triangle',.08,{gema:1,naik:.04});
+  if(k===0||k===6||k===8||k===10)suara(m,160,t,.22,'sine',.7,{ke:45});
+  if(k===4||k===12){derau(m,t,.2,.34,1400);suara(m,200,t,.12,'triangle',.25)}
+  if(k%2===0){derau(m,t,.05,k%4===0?.12:.07,7500);gitar(m,c[0]-12,t,k%8===6?.2:.11,.16);suara(m,hz(c[0]-24),t,.17,'sawtooth',.2,{lp:700})}
+  if(i%64===0)derau(m,t,.28,.3,4000);
+  if(n)[-7,7].forEach(d=>suara(m,hz(n)*Math.pow(2,d/1200),t,.3,'sawtooth',.06,{lp:4500,gema:1,naik:.015}));
+ }else{ // versi santai: piano dan string, seperti lagu penutup anime
+  if(k===0){c.forEach(x=>suara(m,hz(x),t,1.9,'sawtooth',.028,{naik:.4,lp:1200}));suara(m,hz(c[0]-24),t,1.5,'sine',.25,{naik:.03})}
+  if(k%2===0){const x=c[[0,1,2,1][(k/2)%4]]+12;suara(m,hz(x),t,.6,'triangle',.09,{gema:1})}
+  if(n&&k%4===0){suara(m,hz(n),t,.9,'sine',.13,{gema:1});suara(m,hz(n+12),t,.4,'sine',.03)}
  }
 }
-let mesin=null,lagu=null,jadwal=0,ketuk=0;
-try{lagu=new Audio('musik.mp3');lagu.loop=true;lagu.addEventListener('error',()=>{lagu=null})}catch(e){}
+let mesin=null,jadwal=0,ketuk=0,redam=0;
+// file mp3 opsional di repository. Kalau tidak ada, dipakai pengganti otomatis.
+const LAGU_DUNGEON=['goblin','serigala','naga','laba','lendir','kurcaci','perak','orc','gurun','bayangan'];
+const berkas={};
+function muat(nama){
+ if(!(nama in berkas)){try{const el=new Audio(nama+'.mp3');berkas[nama]={el,ada:true};el.addEventListener('error',()=>berkas[nama].ada=false)}catch(e){berkas[nama]={ada:false}}}
+ return berkas[nama].ada?berkas[nama].el:null;
+}
+['musik','mulai','bersiap','istirahat','selesai',...LAGU_DUNGEON].forEach(muat);
 const seru=()=>!!document.getElementById('intro')||!!(run&&!run.rest&&!run.pause);
 const volume=()=>S.musik===false?0:(S.vol??70)/100;
+const pilihan=()=>(run&&muat(LAGU_DUNGEON[run.n]))||muat('musik');
+function atur(){
+ const m=mesin;if(!m)return;const lagu=pilihan(),v=volume()*(Date.now()<redam?.2:1);
+ m.bgm.gain.value=lagu?0:v*.8;
+ for(const k of ['musik',...LAGU_DUNGEON]){const el=berkas[k].el;if(el&&el!==lagu&&!el.paused)el.pause()}
+ if(!lagu)return;
+ lagu.loop=true;lagu.volume=v*(seru()?1:.6);
+ if(!v||document.hidden)lagu.pause();else if(lagu.paused)lagu.play().catch(()=>{});
+}
+// musik buatan: tiap dungeon punya nada dasar dan tempo sendiri
+const NADA=[0,-3,2,3,-5,-2,4,-4,5,-1],TEMPO=[150,160,174,146,154,164,178,170,158,184],GAYA=[0,1,1,0,1,0,0,1,1,1];
 function nyalakan(){
  try{
   if(!mesin){
    mesin=rakit(new (window.AudioContext||window.webkitAudioContext)());
-   setInterval(()=>{const m=mesin,a=m.a;if(a.state!=='running')return;
-    m.bgm.gain.value=lagu?0:volume()*.8;if(lagu)lagu.volume=volume()*(seru()?1:.6);
+   setInterval(()=>{const m=mesin,a=m.a;if(a.state!=='running')return;atur();
     if(jadwal<a.currentTime)jadwal=a.currentTime+.05;
-    while(jadwal<a.currentTime+.2){if(!lagu&&volume())langkah(m,ketuk,jadwal,seru());ketuk++;jadwal+=60/128/4}},50);
+    while(jadwal<a.currentTime+.2){if(!pilihan()&&volume()){m.geser=run?NADA[run.n]:0;m.gaya=run?GAYA[run.n]:0;langkah(m,ketuk,jadwal,seru())}ketuk++;jadwal+=60/(run?TEMPO[run.n]:seru()?160:104)/4}},50);
   }
-  mesin.a.resume();
-  if(lagu){if(volume()&&lagu.paused)lagu.play().catch(e=>{if(e.name==='NotSupportedError')lagu=null});if(!volume())lagu.pause()}
+  mesin.a.resume();atur();
  }catch(e){}
 }
 document.addEventListener('pointerdown',nyalakan,true);
-document.addEventListener('visibilitychange',()=>{if(!mesin)return;if(document.hidden){mesin.a.suspend();lagu&&lagu.pause()}else nyalakan()});
-// aba-aba: gong saat mulai, dua lonceng saat bersiap/istirahat
+document.addEventListener('visibilitychange',()=>{if(!mesin)return;if(document.hidden){mesin.a.suspend();atur()}else nyalakan()});
+// aba-aba: bunyi, lalu rekaman sendiri (jika ada) atau suara bawaan HP
 function say(t){
- if(S.voice===false||!mesin)return;const m=mesin,s=m.a.currentTime+.02,o={keluar:m.komp};
- if(t==='Mulai')[523,659,784,1047].forEach(f=>suara(m,f,s,.9,'triangle',.4,o));
- else [880,587].forEach((f,i)=>suara(m,f,s+i*.22,.6,'sine',.6,o));
+ if(S.voice===false)return;redam=Date.now()+2800;
+ if(mesin){const m=mesin,s=m.a.currentTime+.02,o={keluar:m.komp,asli:1};mesin.a.resume();
+  if(t==='Mulai')[523,659,784,1047].forEach(f=>suara(m,f,s,.9,'triangle',.4,o));
+  else [880,587].forEach((f,i)=>suara(m,f,s+i*.22,.6,'sine',.6,o));
+  atur()}
+ if(S.voice==='bunyi')return;
+ setTimeout(()=>{
+  const rekaman=muat(t==='Mulai'?'mulai':t==='Selesai'?'selesai':t.startsWith('Bersiap')?'bersiap':'istirahat');
+  if(rekaman&&rekaman.readyState){rekaman.currentTime=0;rekaman.play().catch(()=>{});return}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices().filter(x=>/^id/i.test(x.lang));
+   u.voice=v.find(x=>/google|natural/i.test(x.name))||v[0]||null;u.lang='id-ID';u.rate=.9;u.volume=1;speechSynthesis.speak(u)}catch(e){}
+ },600);
 }
 function sambutan(){if(!mesin)return;const m=mesin,s=m.a.currentTime+.02;
  suara(m,55,s,1.5,'sawtooth',.25,{ke:440,naik:.9,lp:3000});suara(m,140,s+1.5,.9,'sine',1,{ke:30});derau(m,s+1.5,.3,.4,800);}
@@ -262,7 +295,7 @@ const views={
   return `<section class="panel"><h2>Gerbang Dungeon</h2><p class="dim">Latihan sirkuit pakai timer. Pemanasan dulu ya. EXP sekali per dungeon per hari.</p>${DUNGEONS.map((d,i)=>[d,i]).sort((x,y)=>x[0].lv-y[0].lv).map(([d,i])=>`<div class="quest"><div class="row"><div><b>${S.level<d.lv?'🔒 ':''}${d.name}</b><div class="dim">${d.moves.length} gerakan × ${d.sec} dtk · ${S.dungeonDay[i]===S.day?'sudah ditaklukkan':'+'+d.xp+' EXP'}</div></div><span><button onclick="preview(${i})">Gerakan</button> <button onclick="enter(${i})" ${S.level<d.lv?'disabled':''}>${S.level<d.lv?'Lv '+d.lv:'Masuk'}</button></span></div></div>`).join('')}</section>`;
  },
  status(){return statusCard()+chart()+`<section class="panel"><h2>Status</h2><div class="stats">${Object.entries(STATS).map(([k,n])=>`<div class="stat"><span class="dim">${n}</span><span><b>${S.stats[k]}</b>${S.points?`<button onclick="up('${k}')">+</button>`:''}</span></div>`).join('')}</div><p class="dim" style="margin-top:10px">Poin tersisa: ${S.points} · Streak terbaik: ${S.best} · Misi tuntas: ${S.total}</p></section><section class="panel"><h2>Riwayat</h2>${S.history.length?S.history.slice(0,10).map(h=>`<div class="row quest"><span>${esc(h.t)}</span><span class="dim">${esc(h.d)}</span></div>`).join(''):'<p class="dim">Belum ada. Selesaikan misi pertamamu!</p>'}</section>`},
- atur(){return `<section class="panel"><h2>Pengaturan</h2><label class="dim">Nama pemburu</label><input id="nm" maxlength="20" value="${esc(S.name)}"><label class="dim">Tingkat kesulitan</label><select id="md">${Object.keys(MODE).map(m=>`<option ${m===S.mode?'selected':''}>${m}</option>`).join('')}</select><label class="dim">Musik latar</label><select onchange="S.musik=this.value==='ya';save();nyalakan()"><option value="ya">ya</option><option value="tidak" ${S.musik===false?'selected':''}>tidak</option></select><label class="dim">Volume musik</label><input type="range" min="10" max="100" value="${S.vol??70}" oninput="S.vol=+this.value;save();nyalakan()"><label class="dim">Bunyi aba-aba</label><select onchange="S.voice=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.voice===false?'selected':''}>tidak</option></select><label class="dim">Animasi &amp; musik pembuka</label><select onchange="S.intro=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.intro===false?'selected':''}>tidak</option></select><button class="main" onclick="config()">Simpan</button></section><section class="panel"><h2>Data</h2><p class="dim">Data tersimpan di browser ini saja. Cadangkan sesekali.</p><div class="btns"><button onclick="backup()">Unduh cadangan</button><button onclick="document.getElementById('file').click()">Pulihkan</button><button onclick="reset()">Reset</button></div><input type="file" id="file" accept=".json" hidden onchange="restore(this)"></section>`}
+ atur(){return `<section class="panel"><h2>Pengaturan</h2><label class="dim">Nama pemburu</label><input id="nm" maxlength="20" value="${esc(S.name)}"><label class="dim">Tingkat kesulitan</label><select id="md">${Object.keys(MODE).map(m=>`<option ${m===S.mode?'selected':''}>${m}</option>`).join('')}</select><label class="dim">Musik latar</label><select onchange="S.musik=this.value==='ya';save();nyalakan()"><option value="ya">ya</option><option value="tidak" ${S.musik===false?'selected':''}>tidak</option></select><label class="dim">Volume musik</label><input type="range" min="10" max="100" value="${S.vol??70}" oninput="S.vol=+this.value;save();nyalakan()"><label class="dim">Bunyi aba-aba</label><select onchange="S.voice=this.value==='tidak'?false:this.value;save()"><option value="ya">suara dan bunyi</option><option value="bunyi" ${S.voice==='bunyi'?'selected':''}>bunyi saja</option><option value="tidak" ${S.voice===false?'selected':''}>mati</option></select><button onclick="nyalakan();say('Mulai')" style="margin-bottom:10px">Tes aba-aba</button><label class="dim">Animasi &amp; musik pembuka</label><select onchange="S.intro=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.intro===false?'selected':''}>tidak</option></select><button class="main" onclick="config()">Simpan</button></section><section class="panel"><h2>Data</h2><p class="dim">Data tersimpan di browser ini saja. Cadangkan sesekali.</p><div class="btns"><button onclick="backup()">Unduh cadangan</button><button onclick="document.getElementById('file').click()">Pulihkan</button><button onclick="reset()">Reset</button></div><input type="file" id="file" accept=".json" hidden onchange="restore(this)"></section>`}
 };
 function render(){
  newDay();
@@ -274,7 +307,7 @@ function enter(i){
  const d=DUNGEONS[i];
  const item=(tahap,sec,rest)=>n=>({n,tahap,sec,rest});
  const list=[...WARM.map(item('Pemanasan',20,5)),...d.moves.map(item('Latihan',d.sec,d.rest)),...COOL.map(item('Pendinginan',20,5))];
- run={d,list,n:i,i:0,rest:true,left:10,pause:false,end:0};beep();say('Bersiap, '+list[0].n);awake();render();
+ run={d,list,n:i,i:0,rest:true,left:10,pause:false,end:0};beep();say('Bersiap, '+list[0].n);awake();atur();render();
  run.t=setInterval(tick,1000);
 }
 function tick(){
@@ -289,7 +322,7 @@ function clearDungeon(){
  const {d,n}=run;clearInterval(run.t);run=null;sleep();newDay();
  let msg='Sudah dapat EXP hari ini, tapi latihanmu tetap berarti!';
  if(S.dungeonDay[n]!==S.day){S.dungeonDay[n]=S.day;S.stats.vit++;S.history.unshift({d:S.day,t:d.name});msg=`+${d.xp} EXP, daya tahan +1`+gain(d.xp)}
- popup('Dungeon Ditaklukkan',msg);render();
+ say('Selesai');popup('Dungeon Ditaklukkan',msg);render();
 }
 function quit(){clearInterval(run.t);run=null;sleep();render()}
 function config(){
