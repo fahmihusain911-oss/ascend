@@ -221,10 +221,9 @@ const seru=()=>!!document.getElementById('intro')||!!(run&&!run.rest&&!run.pause
 const volume=()=>S.musik===false?0:(S.vol??70)/100;
 const pilihan=()=>(run&&muat(run.fokus?run.lagu:LAGU_DUNGEON[run.n]))||muat('musik');
 function atur(){
- const m=mesin;if(!m)return;const lagu=pilihan(),v=volume()*(Date.now()<redam?.2:1);
+ const m=mesin;if(!m)return;const lagu=pilihan(),v=volume();
  m.bgm.gain.value=lagu?0:v*.8;
  for(const k of ['musik',...LAGU_DUNGEON]){const el=berkas[k].el;if(el&&el!==lagu&&!el.paused)el.pause()}
- if(Date.now()<senyap){m.bgm.gain.value=0;if(lagu)lagu.pause();return}
  if(!lagu)return;
  lagu.loop=true;lagu.volume=v*(seru()?1:.6);
  if(!v||document.hidden)lagu.pause();else if(lagu.paused)lagu.play().catch(()=>{});
@@ -272,7 +271,7 @@ const cara=m=>CARA[m]?`<div class="dim">${CARA[m]}</div>`:'';
 const otot=k=>1+Math.floor(((S.otot||{})[k]||0)/3);
 let tingkat=0;
 const sesiFokus=(k,t)=>{const[ikon,nama,...daftar]=FOKUS[k],[tn,sec,rest,putaran]=TINGKAT[t];return{name:`${ikon} Fokus ${nama}`,nama,sec,rest,putaran,moves:[].concat(...Array(putaran).fill(daftar[t]))}};
-function intip(k){const d=sesiFokus(k,tingkat);popup(d.name,`<span style="display:block;max-height:60vh;overflow:auto"><span class="dim">${d.putaran} putaran, ${d.sec} dtk kerja, ${d.rest} dtk istirahat</span>${d.moves.slice(0,d.moves.length/d.putaran).map(m=>`<span style="display:block;margin-top:10px"><b>${m}</b>${cara(m)}${alt(m)}</span>`).join('')}</span>`)}
+function intip(k){const d=sesiFokus(k,tingkat);popup(d.name,`<span style="display:block;max-height:60vh;overflow:auto"><span class="dim">${d.putaran} putaran, ${d.sec} dtk kerja, ${jeda(d)} dtk istirahat</span>${d.moves.slice(0,d.moves.length/d.putaran).map(m=>`<span style="display:block;margin-top:10px"><b>${m}</b>${cara(m)}${alt(m)}</span>`).join('')}</span>`)}
 function laguAcak(){
  const ada=['musik',...LAGU_DUNGEON].filter(n=>muat(n)&&berkas[n].el.readyState>0);
  return ada[Math.floor(Math.random()*ada.length)]||'musik';
@@ -282,7 +281,7 @@ function latih(k){
  const k2=(S.fokusTgl||{})[k];
  if(k2===yesterday())popup('Saran Sistem',`Otot ${FOKUS[k][1].toLowerCase()} baru dilatih kemarin. Lebih baik istirahat dulu. Tetap lanjut?`,mulai,true);else mulai();
 }
-function layarFokus(){return `<section class="panel"><h2>Latihan Fokus</h2><p class="dim">Pilih tingkat, lalu bagian tubuh. EXP dan progres otot dihitung sekali per bagian per hari. 3 latihan = naik 1 level.</p><div class="btns" style="margin-bottom:8px">${TINGKAT.map((t,i)=>`<button style="flex:1;${i===tingkat?'background:#1d4ed8':''}" onclick="tingkat=${i};render()">${t[0]}</button>`).join('')}</div>${Object.entries(FOKUS).map(([k,[ikon,nama]])=>`<div class="quest"><div class="row"><div><b>${ikon} ${nama}</b><div class="dim">Level otot ${otot(k)} · ${((S.otot||{})[k]||0)%3}/3 ke Lv ${otot(k)+1}${(S.fokusTgl||{})[k]===S.day?' · ✔ hari ini':''}</div><div class="bar" style="width:140px"><i style="width:${((S.otot||{})[k]||0)%3/3*100}%"></i></div></div><span><button onclick="intip('${k}')">Gerakan</button> <button onclick="latih('${k}')">Latih</button></span></div></div>`).join('')}</section>`}
+function layarFokus(){return `<section class="panel"><h2>Latihan Fokus</h2><p class="dim">Pilih tingkat, lalu bagian tubuh. EXP dan progres otot dihitung sekali per bagian per hari. 3 latihan = naik 1 level.</p>${pilihIstirahat()}<div class="btns" style="margin-bottom:8px">${TINGKAT.map((t,i)=>`<button style="flex:1;${i===tingkat?'background:#1d4ed8':''}" onclick="tingkat=${i};render()">${t[0]}</button>`).join('')}</div>${Object.entries(FOKUS).map(([k,[ikon,nama]])=>`<div class="quest"><div class="row"><div><b>${ikon} ${nama}</b><div class="dim">Level otot ${otot(k)} · ${((S.otot||{})[k]||0)%3}/3 ke Lv ${otot(k)+1}${(S.fokusTgl||{})[k]===S.day?' · ✔ hari ini':''}</div><div class="bar" style="width:140px"><i style="width:${((S.otot||{})[k]||0)%3/3*100}%"></i></div></div><span><button onclick="intip('${k}')">Gerakan</button> <button onclick="latih('${k}')">Latih</button></span></div></div>`).join('')}</section>`}
 
 // ===== Antrean efek layar penuh =====
 let antre=[],sibuk=false;
@@ -322,7 +321,7 @@ function serang(dmg){
  return '<br>Boss mingguan tumbang!'+gain(250);
 }
 // ===== Efek suara: dirender jadi WAV lalu diputar lewat <audio> (jalur media, sama seperti lagu) =====
-const EFEK={},sfx=new Audio();let senyap=0,terbuka=false;
+const EFEK={},sfx=new Audio();let terbuka=false;
 // Bahan efek sinematik: brass, timpani, simbal, tebasan, lonceng, gema
 function studio(a){
  const out=a.createDynamicsCompressor(),kering=a.createGain(),gema=a.createConvolver(),basah=a.createGain();
@@ -363,8 +362,7 @@ async function siapkanEfek(){
 }
 function bunyi(k){
  let e=EFEK[k];const f=muat('efek-'+k);if(f&&f.readyState>0)e={url:f.src,lama:Math.min(f.duration||3,6)};if(!e||S.sfx===false)return;
- senyap=Date.now()+e.lama*1000;atur();
- sfx.src=e.url;sfx.volume=1;sfx.play().catch(()=>{senyap=0});
+ sfx.src=e.url;sfx.volume=1;sfx.play().catch(()=>{});
 }
 // browser HP baru mengizinkan suara setelah layar disentuh
 document.addEventListener('pointerdown',()=>{if(terbuka)return;terbuka=true;sfx.src=keWav(new Float32Array(800),8000);sfx.play().catch(()=>{terbuka=false})},true);
@@ -429,8 +427,8 @@ const views={
  },
  fokus(){return run?views.dungeon():layarFokus()},
  dungeon(){
-  if(run)return `<section class="panel" style="text-align:center"><h2>${run.d.name}</h2><div class="dim">${run.list[run.i].tahap} · ${run.i+1} / ${run.list.length}</div><b style="font-size:22px">${run.rest?'Istirahat. Berikutnya: ':''}${run.list[run.i].n}</b>${cara(run.list[run.i].n)}${alt(run.list[run.i].n)}<div class="big" id="clock">${run.left}</div><div class="btns" style="justify-content:center"><button onclick="run.pause=!run.pause;render()">${run.pause?'Lanjut':'Jeda'}</button><button onclick="quit()">Menyerah</button></div></section>`;
-  return `<section class="panel"><h2>Gerbang Dungeon</h2><p class="dim">Latihan sirkuit pakai timer. Pemanasan dulu ya. EXP sekali per dungeon per hari.</p>${DUNGEONS.map((d,i)=>[d,i]).sort((x,y)=>x[0].lv-y[0].lv).map(([d,i])=>`<div class="quest"><div class="row"><div><b>${S.level<d.lv?'🔒 ':''}${d.name}</b><div class="dim">${d.moves.length} gerakan × ${d.sec} dtk · ${S.dungeonDay[i]===S.day?'sudah ditaklukkan':'+'+d.xp+' EXP'}</div></div><span><button onclick="preview(${i})">Gerakan</button> <button onclick="enter(${i})" ${S.level<d.lv?'disabled':''}>${S.level<d.lv?'Lv '+d.lv:'Masuk'}</button></span></div></div>`).join('')}</section>`;
+  if(run)return `<section class="panel" style="text-align:center"><h2>${run.d.name}</h2><div class="dim">${run.list[run.i].tahap} · ${run.i+1} / ${run.list.length}</div><b style="font-size:22px">${run.rest?'Istirahat. Berikutnya: ':''}${run.list[run.i].n}</b>${cara(run.list[run.i].n)}${alt(run.list[run.i].n)}<div class="big" id="clock">${run.left}</div><div class="btns" style="justify-content:center"><button onclick="run.pause=!run.pause;render()">${run.pause?'Lanjut':'Jeda'}</button>${run.rest?'<button onclick="mulaiSekarang()">Mulai sekarang</button>':''}<button onclick="lewati()">⏭ Lewati gerakan</button><button onclick="quit()">Menyerah</button></div></section>`;
+  return `<section class="panel"><h2>Gerbang Dungeon</h2><p class="dim">Latihan sirkuit pakai timer. Pemanasan dulu ya. EXP sekali per dungeon per hari.</p>${pilihIstirahat()}${DUNGEONS.map((d,i)=>[d,i]).sort((x,y)=>x[0].lv-y[0].lv).map(([d,i])=>`<div class="quest"><div class="row"><div><b>${S.level<d.lv?'🔒 ':''}${d.name}</b><div class="dim">${d.moves.length} gerakan × ${d.sec} dtk · ${S.dungeonDay[i]===S.day?'sudah ditaklukkan':'+'+d.xp+' EXP'}</div></div><span><button onclick="preview(${i})">Gerakan</button> <button onclick="enter(${i})" ${S.level<d.lv?'disabled':''}>${S.level<d.lv?'Lv '+d.lv:'Masuk'}</button></span></div></div>`).join('')}</section>`;
  },
  status(){return statusCard()+chart()+`<section class="panel"><h2>Status</h2><div class="stats">${Object.entries(STATS).map(([k,n])=>`<div class="stat"><span class="dim">${n}</span><span><b>${S.stats[k]}</b>${S.points?`<button onclick="up('${k}')">+</button>`:''}</span></div>`).join('')}</div><p class="dim" style="margin-top:10px">Poin tersisa: ${S.points} · Streak terbaik: ${S.best} · Misi tuntas: ${S.total}</p></section><section class="panel"><h2>Riwayat</h2>${S.history.length?S.history.slice(0,10).map(h=>`<div class="row quest"><span>${esc(h.t)}</span><span class="dim">${esc(h.d)}</span></div>`).join(''):'<p class="dim">Belum ada. Selesaikan misi pertamamu!</p>'}</section>`},
  atur(){return `<section class="panel"><h2>Pengaturan</h2><label class="dim">Nama pemburu</label><input id="nm" maxlength="20" value="${esc(S.name)}"><label class="dim">Tingkat kesulitan</label><select id="md">${Object.keys(MODE).map(m=>`<option ${m===S.mode?'selected':''}>${m}</option>`).join('')}</select><label class="dim">Musik latar</label><select onchange="S.musik=this.value==='ya';save();nyalakan()"><option value="ya">ya</option><option value="tidak" ${S.musik===false?'selected':''}>tidak</option></select><label class="dim">Volume musik</label><input type="range" min="10" max="100" value="${S.vol??70}" oninput="S.vol=+this.value;save();nyalakan()"><label class="dim">Efek suara</label><select onchange="S.sfx=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.sfx===false?'selected':''}>tidak</option></select><div class="btns" style="margin-bottom:10px">${[['misi','Misi'],['pukul','Boss kena'],['hancur','Boss kalah'],['naik','Level up']].map(([k,t])=>`<button onclick="bunyi('${k}')">▶ ${t}</button>`).join('')}</div><label class="dim">Bunyi aba-aba</label><select onchange="S.voice=this.value==='tidak'?false:this.value;save()"><option value="ya">suara dan bunyi</option><option value="bunyi" ${S.voice==='bunyi'?'selected':''}>bunyi saja</option><option value="tidak" ${S.voice===false?'selected':''}>mati</option></select><button onclick="nyalakan();say('Mulai')" style="margin-bottom:10px">Tes aba-aba</button><label class="dim">Animasi &amp; musik pembuka</label><select onchange="S.intro=this.value==='ya';save()"><option value="ya">ya</option><option value="tidak" ${S.intro===false?'selected':''}>tidak</option></select><button class="main" onclick="config()">Simpan</button></section><section class="panel"><h2>Data</h2><p class="dim">Data tersimpan di browser ini saja. Cadangkan sesekali.</p><div class="btns"><button onclick="backup()">Unduh cadangan</button><button onclick="document.getElementById('file').click()">Pulihkan</button><button onclick="reset()">Reset</button></div><input type="file" id="file" accept=".json" hidden onchange="restore(this)"></section>`}
@@ -448,11 +446,19 @@ function mulaiSesi(d,info){
  run={d,list,...info,i:0,rest:true,left:10,pause:false,end:0};tab=info.fokus?'fokus':'dungeon';beep();say('Bersiap, '+list[0].n);awake();atur();render();
  run.t=setInterval(tick,1000);
 }
+const jeda=x=>S.istirahat?+S.istirahat:x.rest;
+const pilihIstirahat=()=>`<label class="dim">Istirahat antar gerakan</label><select onchange="S.istirahat=+this.value;save()">${[0,5,10,15,20,30,45,60].map(v=>`<option value="${v}" ${(S.istirahat||0)===v?'selected':''}>${v?v+' detik':'otomatis'}</option>`).join('')}</select>`;
+function lewati(){
+ if(!run)return;
+ if(run.i+1>=run.list.length)return clearDungeon();
+ run.i++;run.rest=true;run.pause=false;run.left=jeda(run.list[run.i]);say('Berikutnya, '+run.list[run.i].n);atur();render();
+}
+function mulaiSekarang(){if(!run||!run.rest)return;run.rest=false;run.pause=false;run.left=run.list[run.i].sec;say('Mulai');atur();render()}
 function tick(){
  if(!run||run.pause)return;
  if(--run.left>0){if(run.left<=3)beep(600,.08);const c=$('clock');if(c)c.textContent=run.left;return}
   if(run.rest){run.rest=false;run.left=run.list[run.i].sec;say('Mulai')}
- else if(++run.i<run.list.length){run.rest=true;run.left=run.list[run.i].rest;say('Berikutnya, '+run.list[run.i].n)}
+ else if(++run.i<run.list.length){run.rest=true;run.left=jeda(run.list[run.i]);say('Berikutnya, '+run.list[run.i].n)}
  else return clearDungeon();
  if(tab==='dungeon'||tab==='fokus')render();
 }
