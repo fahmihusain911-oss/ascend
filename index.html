@@ -604,7 +604,7 @@ const EFX={
  dentum:()=>{nada(110,0,1.2,.4,'sine',35);desis(0,.5,400,60,.3)}
 };
 let bufPedang=null;
-if(location.protocol.startsWith('http'))fetch('pedang.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac().decodeAudioData(b,x=>bufPedang=x,()=>{})).catch(()=>{});
+if(location.protocol.startsWith('http'))fetch('pedang.wav').then(r=>r.ok?r:fetch('pedang.mp3')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac().decodeAudioData(b,x=>bufPedang=x,()=>{})).catch(()=>{});
 function efx(n){if(S.sfx===false)return;try{
  if(bufPedang&&['sring','tebas','pedangsihir'].includes(n)){const a=ac(),src=a.createBufferSource();src.buffer=bufPedang;src.connect(a.destination);src.start(a.currentTime+(n==='sring'?0:.3));if(n==='pedangsihir')nada(300,.1,.6,.12,'sawtooth',1200);return}
  EFX[n]()}catch(e){}}
